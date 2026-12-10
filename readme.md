@@ -23,7 +23,7 @@ Utiliza la **Función R(x)** de Riemann, calculada mediante la Serie de Gram, y 
 ### 2. Algoritmo Combinatorio (Exacto)
 Implementa el algoritmo **Lucy_Hedgehog** (una variante optimizada del algoritmo de Meissel-Lehmer). En lugar de buscar primos, cuenta las actualizaciones en un mapa dinámico de divisores.
 *   **Precisión:** **Exacta**.
-*   **Complejidad:** \(\mathcal{O}(x^{3/4})\), lo que permite calcular π(20,000,000) en menos de 50 milisegundos directamente en el navegador.
+*   **Complejidad:** $\mathcal{O}(x^{3/4})$, lo que permite calcular π(20,000,000) en menos de 50 milisegundos directamente en el navegador.
 
 ### 3. Método de Fusión (Híbrido)
 Combina la velocidad predictiva de la Fórmula Explícita con la certeza del Método Combinatorio. 
@@ -52,16 +52,16 @@ No necesitas instalar nada. Es un archivo HTML único con dependencias en CDN.
 ### La Fórmula Explícita
 La fórmula utilizada para aproximar π(x) es:
 
-\[
- \pi(x) \approx R(x) - \sum_{\rho} R(x^\rho) 
-\]
+$$
+\pi(x) \approx R(x) - \sum_{\rho} R(x^\rho)
+$$
 
 Donde:
-*   \(R(x)\) es el término principal calculado con la serie de Gram.
-*   \(\rho\) son los ceros no triviales de la función Zeta (\(\frac{1}{2} + i\gamma\)). En el código, se usan los primeros 10 valores de \(\gamma\) (ej. 14.134725, 21.022039...).
+*   $R(x)$ es el término principal calculado con la serie de Gram.
+*   $\rho$ son los ceros no triviales de la función Zeta ($\frac{1}{2} + i\gamma$). En el código, se usan los primeros 10 valores de $\gamma$ (ej. 14.134725, 21.022039...).
 
 ### El Algoritmo Combinatorio
-El método `primeCountCombinatorial(n)` utiliza una estructura de datos basada en el algoritmo de *Lucy_Hedgehog*, que calcula iterativamente los valores de la función de conteo de primos para los cocientes \(\lfloor n/i \rfloor\), logrando el valor exacto sin almacenar un solo número primo.
+El método `primeCountCombinatorial(n)` utiliza una estructura de datos basada en el algoritmo de *Lucy_Hedgehog*, que calcula iterativamente los valores de la función de conteo de primos para los cocientes $\lfloor n/i \rfloor$, logrando el valor exacto sin almacenar un solo número primo.
 
 ---
 
@@ -70,10 +70,10 @@ El método `primeCountCombinatorial(n)` utiliza una estructura de datos basada e
 | Método | Exactitud | Velocidad | Límite Práctico |
 | :--- | :--- | :--- | :--- |
 | **Explícito** | Aproximada (Float64) | Muy Rápida | Precisión decimal limitada |
-| **Combinatorio** | **100% Exacta** | Rápida | \(10^{13}\) (limitado por RAM) |
+| **Combinatorio** | **100% Exacta** | Rápida | $10^{13}$ (limitado por RAM) |
 | **Fusión** | **100% Exacta** | Muy Rápida | Usa Combinatorio + validación |
 
-> **⚠️ Advertencia de Precisión:** Si intentas calcular un número mayor a \(10^{15}\), el método explícito fallará debido a la pérdida de precisión de coma flotante de JavaScript. El método combinatorio seguirá funcionando pero requerirá más memoria.
+> **⚠️ Advertencia de Precisión:** Si intentas calcular un número mayor a $10^{15}$, el método explícito fallará debido a la pérdida de precisión de coma flotante de JavaScript. El método combinatorio seguirá funcionando pero requerirá más memoria.
 
 ---
 
