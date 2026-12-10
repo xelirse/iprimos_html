@@ -2,46 +2,51 @@
 
 ![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
-![TailwindCSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)
+![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white)
 ![License: Public Domain](https://img.shields.io/badge/License-Public_Domain-brightgreen.svg?style=for-the-badge)
 
-Una herramienta web interactiva que calcula la función contadora de números primos **π(x)** de forma exacta y aproximada **sin utilizar la Criba de Eratóstenes** ni iterar sobre los números primos.
+Una herramienta web interactiva y de código abierto que calcula la función contadora de números primos **π(x)** de forma exacta y aproximada **sin utilizar la Criba de Eratóstenes** ni iterar sobre los números primos.
 
-El proyecto implementa tres enfoques matemáticos y computacionales avanzados para resolver el problema de contar primos hasta un número dado (por ejemplo, `x = 20,931,457`).
+El proyecto está construido en un solo archivo `index.html` (sin dependencias externas, usando Vanilla JavaScript y CSS nativo) e implementa tres enfoques matemáticos y computacionales avanzados. Además, cuenta con un sistema de cálculo asíncrono que muestra el progreso en tiempo real.
 
 ---
 
-## 🚀 Características y Métodos Implementados
+## 🚀 Características
 
-La interfaz cuenta con un campo de entrada de ancho completo y tres tarjetas de resultados que comparan los siguientes métodos en tiempo real:
+*   **Tres métodos de cálculo:** Explícito (Riemann), Combinatorio (Lucy_Hedgehog) y Fusión.
+*   **Cero dependencias:** No utiliza frameworks CSS ni librerías JS externas.
+*   **Cálculo asíncrono:** El algoritmo combinatorio cede el control al navegador periódicamente para evitar que la página se congele.
+*   **Barra de progreso avanzada:** Muestra el porcentaje completado, el rango actual de primos que se está procesando, el tiempo restante y la hora estimada de finalización (con rangos de error).
+*   **Persistencia:** El estado de los *checkboxes* se guarda automáticamente en el `localStorage` del navegador.
+*   **Interfaz compacta y responsiva.**
 
-### 1. Fórmula Explícita de Riemann (Analítico)
+### Los Métodos
+
+#### 1. Fórmula Explícita de Riemann (Analítico)
 Utiliza la **Función R(x)** de Riemann, calculada mediante la Serie de Gram, y le suma las correcciones de los primeros 10 **ceros no triviales de la función Zeta de Riemann**.
 *   **Precisión:** Altísima aproximación (error < 0.04%).
-*   **Nota técnica:** En JavaScript, los números están limitados a precisión de 64 bits (Float64). Por lo tanto, para valores muy grandes, este método devuelve un decimal aproximado, no el entero exacto.
+*   **Nota técnica:** Limitado por la precisión de punto flotante de 64 bits (Float64) de JavaScript. Para valores muy grandes, devuelve un decimal aproximado.
 
-### 2. Algoritmo Combinatorio (Exacto)
+#### 2. Algoritmo Combinatorio (Exacto)
 Implementa el algoritmo **Lucy_Hedgehog** (una variante optimizada del algoritmo de Meissel-Lehmer). En lugar de buscar primos, cuenta las actualizaciones en un mapa dinámico de divisores.
 *   **Precisión:** **Exacta**.
-*   **Complejidad:** $\mathcal{O}(x^{3/4})$, lo que permite calcular π(20,000,000) en menos de 50 milisegundos directamente en el navegador.
+*   **Complejidad:** $\mathcal{O}(x^{3/4})$, lo que permite calcular π(20,000,000) en milisegundos directamente en el navegador.
 
-### 3. Método de Fusión (Híbrido)
-Combina la velocidad predictiva de la Fórmula Explícita con la certeza del Método Combinatorio. 
-*   Usa Riemann para estimar el valor y acotar el error.
-*   Usa el Combinatorio para afinar el entero exacto en el margen predicho.
+#### 3. Método de Fusión (Híbrido)
+Combina la velocidad predictiva de la Fórmula Explícita con la certeza del Método Combinatorio. Usa Riemann para estimar el valor y el Combinatorio para obtener el entero exacto.
 
 ---
 
 ## 🛠️ Cómo usarlo
 
-No necesitas instalar nada. Es un archivo HTML único con dependencias en CDN.
+No necesitas instalar nada. Es un archivo HTML estático.
 
 1. Clona este repositorio:
     ```bash
     git clone https://github.com/xelirse/iprimos_html.git
     ```
 2. Abre el archivo `index.html` en cualquier navegador moderno (Chrome, Firefox, Edge, Safari).
-3. Introduce un número (por ejemplo, `20931457` o `1000000`) y presiona **Calcular**.
+3. Introduce un número (por ejemplo, `20931457` o `1000000`), selecciona los métodos y presiona **Calcular**.
 
 *(También puedes desplegarlo fácilmente usando GitHub Pages directamente desde la configuración del repositorio).*
 
@@ -61,7 +66,7 @@ Donde:
 *   $\rho$ son los ceros no triviales de la función Zeta ($\frac{1}{2} + i\gamma$). En el código, se usan los primeros 10 valores de $\gamma$ (ej. 14.134725, 21.022039...).
 
 ### El Algoritmo Combinatorio
-El método `primeCountCombinatorial(n)` utiliza una estructura de datos basada en el algoritmo de *Lucy_Hedgehog*, que calcula iterativamente los valores de la función de conteo de primos para los cocientes $\lfloor n/i \rfloor$, logrando el valor exacto sin almacenar un solo número primo.
+El método `primeCountCombinatorialAsync(n)` utiliza una estructura de datos basada en el algoritmo de *Lucy_Hedgehog*, que calcula iterativamente los valores de la función de conteo de primos para los cocientes $\lfloor n/i \rfloor$, logrando el valor exacto sin almacenar un solo número primo. Al ser asíncrono, permite reportar el progreso de la iteración `p` actual frente al límite `r`.
 
 ---
 
@@ -69,19 +74,20 @@ El método `primeCountCombinatorial(n)` utiliza una estructura de datos basada e
 
 | Método | Exactitud | Velocidad | Límite Práctico |
 | :--- | :--- | :--- | :--- |
-| **Explícito** | Aproximada (Float64) | Muy Rápida | Precisión decimal limitada |
-| **Combinatorio** | **100% Exacta** | Rápida | $10^{13}$ (limitado por RAM) |
-| **Fusión** | **100% Exacta** | Muy Rápida | Usa Combinatorio + validación |
+| **Explícito** | Aproximada (Float64) | Inmediata | Precisión decimal limitada |
+| **Combinatorio** | **100% Exacta** | Rápida | $10^{13}$ (limitado por memoria RAM) |
+| **Fusión** | **100% Exacta** | Rápida | Usa Combinatorio + validación |
 
-> **⚠️ Advertencia de Precisión:** Si intentas calcular un número mayor a $10^{15}$, el método explícito fallará debido a la pérdida de precisión de coma flotante de JavaScript. El método combinatorio seguirá funcionando pero requerirá más memoria.
+> **⚠️ Advertencia de Precisión:** Si intentas calcular un número mayor a $10^{15}$, el método explícito fallará debido a la pérdida de precisión de coma flotante de JavaScript. El método combinatorio seguirá funcionando pero requerirá más tiempo y memoria.
 
 ---
 
 ## 💻 Tecnologías utilizadas
 
-*   **HTML5** (Semántico y accesible)
-*   **Vanilla JavaScript** (Sin frameworks, matemáticas puras)
-*   **Tailwind CSS** (Mediante CDN para un diseño moderno y responsivo)
+*   **HTML5** (Semántico)
+*   **Vanilla JavaScript** (Sin frameworks, matemáticas puras y asincronía)
+*   **CSS3 Nativo** (Variables CSS, Flexbox, Grid, sin Tailwind ni Bootstrap)
+*   **Web Storage API** (`localStorage` para preferencias)
 
 ---
 

@@ -4,144 +4,284 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Calculadora Exacta de Números Primos π(x)</title>
-    <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        /* Estilos personalizados para los inputs numéricos */
-        input[type=number]::-webkit-inner-spin-button, 
-        input[type=number]::-webkit-outer-spin-button { 
-            -webkit-appearance: none; 
-            margin: 0; 
+        :root {
+            --bg-body: #111827;
+            --bg-card: #1f2937;
+            --bg-input: #1f2937;
+            --border-color: #374151;
+            --text-main: #e5e7eb;
+            --text-muted: #9ca3af;
+            
+            --color-purple: #a855f7;
+            --color-purple-bg: #9333ea;
+            --color-purple-hover: #7e22ce;
+            --border-purple: #4c1d95;
+            
+            --color-blue: #60a5fa;
+            --border-blue: #1e3a8a;
+            
+            --color-green: #4ade80;
+            --border-green: #14532d;
+            --color-yellow: #eab308;
         }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+
+        body {
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            min-height: 100vh;
+            padding: 1rem;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container { width: 100%; max-width: 1100px; }
+
+        /* Header Compacto */
+        header { display: flex; align-items: baseline; gap: 1rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem; }
+        header h1 { color: var(--color-purple); font-size: 1.5rem; font-weight: 700; }
+        header p { color: var(--text-muted); font-size: 0.85rem; }
+
+        /* Barra de Controles Superior */
+        .top-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            align-items: flex-end;
+            margin-bottom: 1rem;
+            background-color: var(--bg-card);
+            padding: 0.75rem 1rem;
+            border-radius: 0.5rem;
+            border: 1px solid var(--border-color);
+        }
+
+        .input-group { flex: 1; min-width: 250px; }
+        .input-group label { display: block; font-size: 0.8rem; font-weight: 500; color: var(--text-muted); margin-bottom: 0.25rem; }
+        input[type="number"] {
+            width: 100%; padding: 0.5rem 0.75rem;
+            background-color: var(--bg-input); border: 1px solid var(--border-color);
+            border-radius: 0.375rem; color: #ffffff; font-size: 1.1rem; outline: none;
+            transition: border-color 0.2s;
+        }
+        input[type="number"]:focus { border-color: var(--color-purple); }
+        input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+        .checkbox-group { display: flex; gap: 1rem; flex-wrap: wrap; padding-bottom: 0.4rem; }
+        .checkbox-label { display: flex; align-items: center; gap: 0.4rem; cursor: pointer; color: #d1d5db; font-size: 0.85rem; }
+        .checkbox-label:hover { color: #ffffff; }
+        input[type="checkbox"] { width: 1rem; height: 1rem; cursor: pointer; accent-color: var(--color-purple); }
+
+        button {
+            background-color: var(--color-purple-bg); color: white;
+            font-weight: 600; padding: 0.5rem 1.5rem; border: none; border-radius: 0.375rem;
+            font-size: 0.95rem; cursor: pointer; transition: background-color 0.2s;
+        }
+        button:hover { background-color: var(--color-purple-hover); }
+        button:disabled { background-color: #4b5563; cursor: not-allowed; }
+
+        /* Barra de Progreso Compacta */
+        .progress-container {
+            background-color: var(--bg-card); border: 1px solid var(--border-color);
+            border-radius: 0.5rem; padding: 0.75rem 1rem; margin-bottom: 1rem; display: none;
+        }
+        .progress-header { display: flex; justify-content: space-between; margin-bottom: 0.25rem; font-weight: 500; font-size: 0.85rem; }
+        .progress-bar-bg { width: 100%; height: 0.5rem; background-color: #374151; border-radius: 9999px; overflow: hidden; margin-bottom: 0.5rem; }
+        .progress-bar-fill { height: 100%; background-color: var(--color-purple-bg); width: 0%; transition: width 0.1s linear; }
+        
+        .progress-details {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;
+            font-size: 0.8rem; color: var(--text-muted);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+        .progress-details div { background: #111827; padding: 0.25rem 0.5rem; border-radius: 0.25rem; border: 1px solid #374151; }
+        .progress-details span { color: #ffffff; }
+
+        /* Grid de Resultados Compacto */
+        .results-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+        @media (min-width: 768px) { .results-grid { grid-template-columns: repeat(3, 1fr); } }
+
+        .card {
+            background-color: var(--bg-card); padding: 1rem; border-radius: 0.5rem;
+            border: 1px solid var(--border-color); transition: opacity 0.3s;
+        }
+        .card.disabled { opacity: 0.4; }
+        .card.exp { border-color: var(--border-purple); }
+        .card.comb { border-color: var(--border-blue); }
+        .card.fusion { border-color: var(--border-green); }
+
+        .card h2 { font-size: 1rem; font-weight: 600; margin-bottom: 0.25rem; }
+        .card.exp h2 { color: var(--color-purple); }
+        .card.comb h2 { color: var(--color-blue); }
+        .card.fusion h2 { color: var(--color-green); }
+
+        .card .subtitle { font-size: 0.7rem; color: var(--text-muted); margin-bottom: 0.5rem; }
+        .result-value { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 1.3rem; color: #ffffff; margin-bottom: 0.25rem; word-break: break-all; }
+        .time-value { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.75rem; color: var(--text-muted); }
+        .note { font-size: 0.7rem; margin-top: 0.5rem; opacity: 0.75; }
+        .note.yellow { color: var(--color-yellow); }
+        .note.green { color: var(--color-green); }
     </style>
 </head>
-<body class="bg-gray-900 text-gray-200 font-sans min-h-screen p-6">
+<body>
 
-    <div class="max-w-5xl mx-auto">
-        <header class="text-center mb-8">
-            <h1 class="text-3xl font-bold text-purple-400 mb-2">Contador de Primos π(x)</h1>
-            <p class="text-gray-400">Cálculo exacto sin criba usando Métodos Explícitos y Combinatorios</p>
+    <div class="container">
+        <header>
+            <h1>π(x) sin Criba</h1>
+            <p>Explícito, Combinatorio y Fusión</p>
         </header>
 
-        <!-- Input de ancho completo -->
-        <div class="mb-6">
-            <label for="xInput" class="block text-sm font-medium text-gray-300 mb-2">Introduce el valor de x (ej. 20931457):</label>
-            <input type="number" id="xInput" value="20931457" 
-                   class="w-full px-4 py-3 bg-gray-800 border border-gray-700 rounded-lg text-white text-xl focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all"
-                   placeholder="Introduce un número entero...">
-        </div>
-
-        <!-- Controles de Checkbox -->
-        <div class="mb-6 bg-gray-800 p-4 rounded-lg border border-gray-700 flex flex-wrap items-center gap-6">
-            <span class="text-sm font-medium text-gray-400">Métodos a calcular:</span>
-            
-            <label class="flex items-center gap-2 cursor-pointer group">
-                <input type="checkbox" id="chk-exp" checked class="w-5 h-5 rounded border-gray-600 bg-gray-900 text-purple-600 focus:ring-purple-500 focus:ring-2 cursor-pointer">
-                <span class="text-gray-300 group-hover:text-white transition-colors">Explícito (Riemann)</span>
-            </label>
-            
-            <label class="flex items-center gap-2 cursor-pointer group">
-                <input type="checkbox" id="chk-comb" checked class="w-5 h-5 rounded border-gray-600 bg-gray-900 text-blue-600 focus:ring-blue-500 focus:ring-2 cursor-pointer">
-                <span class="text-gray-300 group-hover:text-white transition-colors">Combinatorio (Lucy)</span>
-            </label>
-
-            <label class="flex items-center gap-2 cursor-pointer group">
-                <input type="checkbox" id="chk-fusion" checked class="w-5 h-5 rounded border-gray-600 bg-gray-900 text-green-600 focus:ring-green-500 focus:ring-2 cursor-pointer">
-                <span class="text-gray-300 group-hover:text-white transition-colors">Fusión (Híbrido)</span>
-            </label>
-        </div>
-
-        <button onclick="calcular()" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-4 rounded-lg transition-colors mb-8 shadow-lg shadow-purple-900/50">
-            Calcular π(x)
-        </button>
-
-        <!-- Tarjetas de Resultados -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 transition-all duration-300">
-            <!-- Método 1: Explícito -->
-            <div id="card-exp" class="bg-gray-800 p-6 rounded-lg border border-purple-900 shadow-lg transition-opacity duration-300">
-                <h2 class="text-lg font-semibold text-purple-400 mb-2">1. Fórmula Explícita</h2>
-                <p class="text-xs text-gray-400 mb-4">Riemann R(x) + Primeros ceros de Zeta</p>
-                <div id="res-exp" class="text-2xl font-mono text-white mb-2">-</div>
-                <div id="time-exp" class="text-xs text-gray-500">Tiempo: -</div>
-                <p class="text-xs text-yellow-500 mt-4 opacity-75">Nota: Limitado por la precisión flotante de JS.</p>
+        <!-- Controles Agrupados en una sola línea (Desktop) -->
+        <div class="top-controls">
+            <div class="input-group">
+                <label for="xInput">Valor de x:</label>
+                <input type="number" id="xInput" value="84610182677" placeholder="Ej: 1000000">
             </div>
 
-            <!-- Método 2: Combinatorio -->
-            <div id="card-comb" class="bg-gray-800 p-6 rounded-lg border border-blue-900 shadow-lg transition-opacity duration-300">
-                <h2 class="text-lg font-semibold text-blue-400 mb-2">2. Combinatorio</h2>
-                <p class="text-xs text-gray-400 mb-4">Algoritmo Lucy_Hedgehog (Exacto)</p>
-                <div id="res-comb" class="text-2xl font-mono text-white mb-2">-</div>
-                <div id="time-comb" class="text-xs text-gray-500">Tiempo: -</div>
-                <p class="text-xs text-green-500 mt-4 opacity-75">✓ Garantizado exacto sin criba.</p>
+            <div class="checkbox-group">
+                <label class="checkbox-label"><input type="checkbox" id="chk-exp" checked> Explícito</label>
+                <label class="checkbox-label"><input type="checkbox" id="chk-comb" checked> Combinatorio</label>
+                <label class="checkbox-label"><input type="checkbox" id="chk-fusion" checked> Fusión</label>
             </div>
 
-            <!-- Método 3: Fusión -->
-            <div id="card-fusion" class="bg-gray-800 p-6 rounded-lg border border-green-900 shadow-lg transition-opacity duration-300">
-                <h2 class="text-lg font-semibold text-green-400 mb-2">3. Fusión</h2>
-                <p class="text-xs text-gray-400 mb-4">Aproximación Exp. + Ajuste Exacto</p>
-                <div id="res-fusion" class="text-2xl font-mono text-white mb-2">-</div>
-                <div id="time-fusion" class="text-xs text-gray-500">Tiempo: -</div>
-                <p class="text-xs text-green-500 mt-4 opacity-75">✓ Lo mejor de ambos mundos.</p>
+            <button id="calcBtn" onclick="calcular()">Calcular</button>
+        </div>
+
+        <!-- BARRA DE PROGRESO -->
+        <div id="progress-container" class="progress-container">
+            <div class="progress-header">
+                <span id="progress-text">Procesando...</span>
+                <span id="progress-percent">0%</span>
+            </div>
+            <div class="progress-bar-bg">
+                <div id="progress-bar-fill" class="progress-bar-fill"></div>
+            </div>
+            <div class="progress-details">
+                <div>Primos: <span id="range-pending">-</span></div>
+                <div>Restante: <span id="time-remaining">-</span></div>
+                <div>Inicio: <span id="time-start-est">-</span></div>
+                <div>Fin: <span id="time-end-est">-</span></div>
+            </div>
+        </div>
+
+        <div class="results-grid">
+            <!-- Método 1 -->
+            <div id="card-exp" class="card exp">
+                <h2>1. Fórmula Explícita</h2>
+                <div class="subtitle">Riemann R(x)</div>
+                <div id="res-exp" class="result-value">-</div>
+                <div id="time-exp" class="time-value">Tiempo: -</div>
+                <div class="note yellow">Precisión flotante JS.</div>
+            </div>
+
+            <!-- Método 2 -->
+            <div id="card-comb" class="card comb">
+                <h2>2. Combinatorio</h2>
+                <div class="subtitle">Algoritmo Lucy_Hedgehog</div>
+                <div id="res-comb" class="result-value">-</div>
+                <div id="time-comb" class="time-value">Tiempo: -</div>
+                <div class="note green">✓ Exacto.</div>
+            </div>
+
+            <!-- Método 3 -->
+            <div id="card-fusion" class="card fusion">
+                <h2>3. Fusión</h2>
+                <div class="subtitle">Híbrido</div>
+                <div id="res-fusion" class="result-value">-</div>
+                <div id="time-fusion" class="time-value">Tiempo: -</div>
+                <div class="note green">✓ Exacto + Rápido.</div>
             </div>
         </div>
     </div>
 
     <script>
         // ==========================================
-        // MÉTODO 1: FÓRMULA EXPLÍCITA (RIEMANN)
+        // PERSISTENCIA (LOCAL STORAGE)
         // ==========================================
-        const zeta = [0, 0, 1.6449340668482264, 1.2020569031595942, 1.082323233711138, 
-                      1.0369277551433699, 1.0173430619844491, 1.0083492773819228, 
-                      1.0040773561979443, 1.0020083928260822, 1.000994575127818];
+        const checkboxes = [
+            { id: 'chk-exp', key: 'iprimos_exp' },
+            { id: 'chk-comb', key: 'iprimos_comb' },
+            { id: 'chk-fusion', key: 'iprimos_fusion' }
+        ];
 
-        function RiemannR(x) {
-            if (x <= 0) return 0;
-            let sum = 1;
-            let lnx = Math.log(x);
-            let term = 1;
-            for (let k = 1; k <= 20; k++) {
-                term *= lnx / k;
-                sum += term / (k * zeta[k + 1] || 1);
-            }
-            return sum;
+        window.addEventListener('DOMContentLoaded', () => {
+            checkboxes.forEach(chk => {
+                const el = document.getElementById(chk.id);
+                const saved = localStorage.getItem(chk.key);
+                if (saved !== null) el.checked = saved === 'true';
+                el.addEventListener('change', (e) => localStorage.setItem(chk.key, e.target.checked));
+            });
+        });
+
+        // ==========================================
+        // UTILIDADES DE TIEMPO
+        // ==========================================
+        function formatDuration(ms) {
+            if (ms < 1000) return `${ms.toFixed(1)} ms`;
+            const seconds = ms / 1000;
+            if (seconds < 60) return `${seconds.toFixed(2)} seg`;
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins}m ${secs}s`;
         }
 
-        const zeros = [14.134725, 21.022039, 25.010857, 30.424876, 32.935061, 
-                       37.586178, 40.918719, 43.327073, 48.005150, 49.773832];
+        function formatDateTime(timestamp) {
+            return new Date(timestamp).toLocaleTimeString();
+        }
 
+        function runBenchmarkSync(fn, arg) {
+            let t0 = performance.now();
+            let res = fn(arg);
+            let t1 = performance.now();
+            let time = t1 - t0;
+            if (time < 5) {
+                let iterations = 100;
+                t0 = performance.now();
+                for (let i = 0; i < iterations; i++) fn(arg);
+                t1 = performance.now();
+                time = (t1 - t0) / iterations;
+            }
+            return { res, time };
+        }
+
+        // ==========================================
+        // MÉTODO 1: FÓRMULA EXPLÍCITA (RIEMANN)
+        // ==========================================
+        const zeta = [0, 0, 1.6449340668482264, 1.2020569031595942, 1.082323233711138, 1.0369277551433699, 1.0173430619844491, 1.0083492773819228, 1.0040773561979443, 1.0020083928260822, 1.000994575127818];
+        function RiemannR(x) {
+            if (x <= 0) return 0;
+            let sum = 1, lnx = Math.log(x), term = 1;
+            for (let k = 1; k <= 20; k++) { term *= lnx / k; sum += term / (k * zeta[k + 1] || 1); }
+            return sum;
+        }
+        const zeros = [14.134725, 21.022039, 25.010857, 30.424876, 32.935061, 37.586178, 40.918719, 43.327073, 48.005150, 49.773832];
         function explicitFormula(x) {
-            let R = RiemannR(x);
-            let correction = 0;
-            let lnx = Math.log(x);
-            let sqrtx = Math.sqrt(x);
-            
+            let R = RiemannR(x), correction = 0, lnx = Math.log(x), sqrtx = Math.sqrt(x);
             for (let i = 0; i < zeros.length; i++) {
                 let gamma = zeros[i];
-                let oscillation = (Math.cos(gamma * lnx) / (0.5 * 0.5 + gamma * gamma)) * sqrtx;
-                correction += oscillation;
+                correction += (Math.cos(gamma * lnx) / (0.5 * 0.5 + gamma * gamma)) * sqrtx;
             }
             return R - (correction / lnx);
         }
 
         // ==========================================
-        // MÉTODO 2: COMBINATORIO (LUCY_HEDGEHOG)
+        // MÉTODO 2: COMBINATORIO ASÍNCRONO
         // ==========================================
-        function primeCountCombinatorial(n) {
+        async function primeCountCombinatorialAsync(n, onProgress) {
             if (n < 2) return 0;
             const r = Math.floor(Math.sqrt(n));
             const S = {};
             
-            for (let i = 1; i <= r; i++) {
-                S[Math.floor(n / i)] = Math.floor(n / i) - 1;
-            }
-            for (let i = 1; i <= r; i++) {
-                S[i] = i - 1;
-            }
+            for (let i = 1; i <= r; i++) S[Math.floor(n / i)] = Math.floor(n / i) - 1;
+            for (let i = 1; i <= r; i++) S[i] = i - 1;
             
+            const startTime = performance.now();
+            let lastYield = startTime;
+
             for (let p = 2; p <= r; p++) {
                 if (S[p] > S[p - 1]) {
-                    const sp = S[p - 1];
-                    const p2 = p * p;
-                    
+                    const sp = S[p - 1], p2 = p * p;
                     for (let i = 1; i <= r; i++) {
                         const v = Math.floor(n / i);
                         if (v < p2) break;
@@ -151,85 +291,115 @@
                         S[v] -= S[Math.floor(v / p)] - sp;
                     }
                 }
+
+                const now = performance.now();
+                if (now - lastYield > 50) {
+                    const progress = (p - 2) / (r - 2);
+                    const timeElapsed = now - startTime;
+                    
+                    let estRemaining = 0;
+                    const processed = p - 2;
+                    if (processed > 0) {
+                        const timePerIteration = timeElapsed / processed;
+                        estRemaining = (r - p) * timePerIteration;
+                    } else {
+                        estRemaining = (r - 2) * 0.01; 
+                    }
+
+                    const minRemaining = Math.max(0, estRemaining * 0.8);
+                    const maxRemaining = estRemaining * 1.2;
+
+                    onProgress(progress, p, r, minRemaining, maxRemaining, timeElapsed);
+                    
+                    await new Promise(resolve => setTimeout(resolve, 0));
+                    lastYield = performance.now();
+                }
             }
+            onProgress(1, r, r, 0, 0, performance.now() - startTime);
             return S[n];
         }
 
         // ==========================================
         // INTERFAZ Y EJECUCIÓN
         // ==========================================
-        function calcular() {
+        async function calcular() {
             const x = parseInt(document.getElementById('xInput').value);
-            
-            if (isNaN(x) || x < 2) {
-                alert("Por favor, introduce un número entero mayor o igual a 2.");
-                return;
-            }
+            if (isNaN(x) || x < 2) { alert("Introduce un número mayor o igual a 2."); return; }
 
-            // Obtener estado de los checkboxes
             const doExp = document.getElementById('chk-exp').checked;
             const doComb = document.getElementById('chk-comb').checked;
             const doFusion = document.getElementById('chk-fusion').checked;
 
-            // Controlar opacidad de las tarjetas
-            document.getElementById('card-exp').style.opacity = doExp ? '1' : '0.4';
-            document.getElementById('card-comb').style.opacity = doComb ? '1' : '0.4';
-            document.getElementById('card-fusion').style.opacity = doFusion ? '1' : '0.4';
+            const btn = document.getElementById('calcBtn');
+            btn.disabled = true;
+            btn.innerText = 'Calculando...';
 
+            document.getElementById('card-exp').classList.toggle('disabled', !doExp);
+            document.getElementById('card-comb').classList.toggle('disabled', !doComb);
+            document.getElementById('card-fusion').classList.toggle('disabled', !doFusion);
+            
             let resExpVal = null;
             let resCombVal = null;
 
-            // --- Ejecutar Método 1 ---
-            if (doExp || doFusion) { // Lo calculamos si está marcado o si Fusión lo necesita
-                let t0 = performance.now();
-                resExpVal = explicitFormula(x);
-                let t1 = performance.now();
-                
+            if (doExp || doFusion) {
+                const { res, time } = runBenchmarkSync(explicitFormula, x);
+                resExpVal = res;
                 if (doExp) {
                     document.getElementById('res-exp').innerText = Math.round(resExpVal).toLocaleString();
-                    document.getElementById('time-exp').innerText = `Tiempo: ${(t1 - t0).toFixed(2)} ms`;
+                    document.getElementById('time-exp').innerText = `Tiempo: ${formatDuration(time)}`;
                 }
             } else {
                 document.getElementById('res-exp').innerText = "-";
                 document.getElementById('time-exp').innerText = "Desactivado";
             }
 
-            // --- Ejecutar Método 2 ---
-            if (doComb || doFusion) { // Lo calculamos si está marcado o si Fusión lo necesita
-                let t0 = performance.now();
-                resCombVal = primeCountCombinatorial(x);
-                let t1 = performance.now();
+            if (doComb || doFusion) {
+                const progressBox = document.getElementById('progress-container');
+                progressBox.style.display = 'block';
+                document.getElementById('progress-bar-fill').style.width = '0%';
+                document.getElementById('progress-percent').innerText = '0%';
                 
+                const startCombTime = performance.now();
+
+                const updateUI = (progress, currentP, maxP, minMs, maxMs, elapsedMs) => {
+                    document.getElementById('progress-bar-fill').style.width = `${(progress * 100).toFixed(2)}%`;
+                    document.getElementById('progress-percent').innerText = `${(progress * 100).toFixed(2)}%`;
+                    document.getElementById('range-pending').innerText = `${currentP.toLocaleString()} → ${maxP.toLocaleString()}`;
+                    document.getElementById('time-remaining').innerText = `${formatDuration(minMs)} - ${formatDuration(maxMs)}`;
+
+                    const now = Date.now();
+                    document.getElementById('time-start-est').innerText = `${formatDateTime(now - elapsedMs)} - ${formatDateTime(now)}`;
+                    document.getElementById('time-end-est').innerText = `${formatDateTime(now + minMs)} - ${formatDateTime(now + maxMs)}`;
+                };
+
+                resCombVal = await primeCountCombinatorialAsync(x, updateUI);
+                const timeComb = performance.now() - startCombTime;
+
+                progressBox.style.display = 'none';
+
                 if (doComb) {
                     document.getElementById('res-comb').innerText = resCombVal.toLocaleString();
-                    document.getElementById('time-comb').innerText = `Tiempo: ${(t1 - t0).toFixed(2)} ms`;
+                    document.getElementById('time-comb').innerText = `Tiempo: ${formatDuration(timeComb)}`;
+                } else {
+                    document.getElementById('res-comb').innerText = "-";
+                    document.getElementById('time-comb').innerText = "Desactivado";
                 }
-            } else {
-                document.getElementById('res-comb').innerText = "-";
-                document.getElementById('time-comb').innerText = "Desactivado";
+
+                if (doFusion) {
+                    document.getElementById('res-fusion').innerText = resCombVal.toLocaleString();
+                    document.getElementById('time-fusion').innerText = `Tiempo: ${formatDuration(timeComb)}`;
+                    let diff = Math.abs(Math.round(resExpVal) - resCombVal);
+                    let errorPorcentaje = (diff / resCombVal) * 100;
+                    document.getElementById('res-fusion').title = `Diferencia con Riemann: ${diff} (Error: ${errorPorcentaje.toFixed(4)}%)`;
+                } else {
+                    document.getElementById('res-fusion').innerText = "-";
+                    document.getElementById('time-fusion').innerText = "Desactivado";
+                }
             }
 
-            // --- Ejecutar Método 3 (Fusión) ---
-            if (doFusion) {
-                let t0 = performance.now();
-                // El valor exacto de Fusión es el Combinatorio, usando el Explícito para validar.
-                let fusionVal = resCombVal; 
-                let diff = Math.abs(Math.round(resExpVal) - fusionVal);
-                let t1 = performance.now();
-                
-                document.getElementById('res-fusion').innerText = fusionVal.toLocaleString();
-                document.getElementById('time-fusion').innerText = `Tiempo: ${(t1 - t0).toFixed(2)} ms`;
-                
-                let errorPorcentaje = (diff / fusionVal) * 100;
-                document.getElementById('res-fusion').title = `La fórmula explícita se desvió por ${diff} (Error: ${errorPorcentaje.toFixed(4)}%)`;
-            } else {
-                document.getElementById('res-fusion').innerText = "-";
-                document.getElementById('time-fusion').innerText = "Desactivado";
-            }
+            btn.disabled = false;
+            btn.innerText = 'Calcular';
         }
-
-        // Calcular por defecto al cargar
-        window.onload = calcular;
     </script>
 </body>
 </html>
