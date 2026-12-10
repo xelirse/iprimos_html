@@ -24,6 +24,8 @@
             --color-green: #4ade80;
             --border-green: #14532d;
             --color-yellow: #eab308;
+            --color-red: #ef4444;
+            --color-red-hover: #dc2626;
         }
 
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
@@ -73,13 +75,17 @@
         .checkbox-label:hover { color: #ffffff; }
         input[type="checkbox"] { width: 1rem; height: 1rem; cursor: pointer; accent-color: var(--color-purple); }
 
+        .btn-group { display: flex; gap: 0.5rem; }
         button {
-            background-color: var(--color-purple-bg); color: white;
-            font-weight: 600; padding: 0.5rem 1.5rem; border: none; border-radius: 0.375rem;
+            color: white; font-weight: 600; padding: 0.5rem 1.5rem; border: none; border-radius: 0.375rem;
             font-size: 0.95rem; cursor: pointer; transition: background-color 0.2s;
         }
-        button:hover { background-color: var(--color-purple-hover); }
-        button:disabled { background-color: #4b5563; cursor: not-allowed; }
+        #calcBtn { background-color: var(--color-purple-bg); }
+        #calcBtn:hover { background-color: var(--color-purple-hover); }
+        #calcBtn:disabled { background-color: #4b5563; cursor: not-allowed; }
+        
+        #cancelBtn { background-color: var(--color-red); display: none; }
+        #cancelBtn:hover { background-color: var(--color-red-hover); }
 
         /* Barra de Progreso Compacta */
         .progress-container {
@@ -90,13 +96,32 @@
         .progress-bar-bg { width: 100%; height: 0.5rem; background-color: #374151; border-radius: 9999px; overflow: hidden; margin-bottom: 0.5rem; }
         .progress-bar-fill { height: 100%; background-color: var(--color-purple-bg); width: 0%; transition: width 0.1s linear; }
         
+        /* Nuevo diseño de las estadísticas en dos filas */
         .progress-details {
-            display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;
+            display: flex; 
+            flex-direction: column; 
+            gap: 0.5rem;
             font-size: 0.8rem; color: var(--text-muted);
             font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
         }
-        .progress-details div { background: #111827; padding: 0.25rem 0.5rem; border-radius: 0.25rem; border: 1px solid #374151; }
-        .progress-details span { color: #ffffff; }
+        .detail-row {
+            display: grid;
+            gap: 0.5rem;
+        }
+        .detail-row.row-3 { grid-template-columns: repeat(3, 1fr); }
+        .detail-row.row-2 { grid-template-columns: repeat(2, 1fr); }
+        
+        .detail-row > div { 
+            background: #111827; padding: 0.35rem 0.5rem; border-radius: 0.25rem; 
+            border: 1px solid #374151; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; 
+        }
+        .detail-row span { color: #ffffff; }
+
+        /* Ajuste responsivo para móviles */
+        @media (max-width: 768px) {
+            .detail-row.row-3 { grid-template-columns: 1fr 1fr; }
+            .detail-row.row-2 { grid-template-columns: 1fr; }
+        }
 
         /* Grid de Resultados Compacto */
         .results-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; }
@@ -132,11 +157,10 @@
             <p>Explícito, Combinatorio y Fusión</p>
         </header>
 
-        <!-- Controles Agrupados en una sola línea (Desktop) -->
         <div class="top-controls">
             <div class="input-group">
                 <label for="xInput">Valor de x:</label>
-                <input type="number" id="xInput" value="84610182677" placeholder="Ej: 1000000">
+                <input type="number" id="xInput" placeholder="Ej: 1000000">
             </div>
 
             <div class="checkbox-group">
@@ -145,7 +169,10 @@
                 <label class="checkbox-label"><input type="checkbox" id="chk-fusion" checked> Fusión</label>
             </div>
 
-            <button id="calcBtn" onclick="calcular()">Calcular</button>
+            <div class="btn-group">
+                <button id="calcBtn" onclick="calcular()">Calcular</button>
+                <button id="cancelBtn" onclick="cancelarCalculo()">Cancelar</button>
+            </div>
         </div>
 
         <!-- BARRA DE PROGRESO -->
@@ -157,11 +184,18 @@
             <div class="progress-bar-bg">
                 <div id="progress-bar-fill" class="progress-bar-fill"></div>
             </div>
+            
+            <!-- Estadísticas divididas en dos filas -->
             <div class="progress-details">
-                <div>Primos: <span id="range-pending">-</span></div>
-                <div>Restante: <span id="time-remaining">-</span></div>
-                <div>Inicio: <span id="time-start-est">-</span></div>
-                <div>Fin: <span id="time-end-est">-</span></div>
+                <div class="detail-row row-3">
+                    <div title="Rango de primos que se están procesando">Primos: <span id="range-pending">-</span></div>
+                    <div title="Tiempo desde que inició el cálculo">Transcurrido: <span id="time-elapsed">-</span></div>
+                    <div title="Tiempo estimado restante">Restante: <span id="time-remaining">-</span></div>
+                </div>
+                <div class="detail-row row-2">
+                    <div title="Hora exacta de inicio">Inicio: <span id="time-start-est">-</span></div>
+                    <div title="Hora estimada de finalización">Fin: <span id="time-end-est">-</span></div>
+                </div>
             </div>
         </div>
 
@@ -197,6 +231,17 @@
 
     <script>
         // ==========================================
+        // ESTADO GLOBAL Y CANCELACIÓN
+        // ==========================================
+        let cancelRequested = false;
+
+        function cancelarCalculo() {
+            cancelRequested = true;
+            document.getElementById('cancelBtn').innerText = 'Cancelando...';
+            document.getElementById('cancelBtn').disabled = true;
+        }
+
+        // ==========================================
         // PERSISTENCIA (LOCAL STORAGE)
         // ==========================================
         const checkboxes = [
@@ -212,27 +257,48 @@
                 if (saved !== null) el.checked = saved === 'true';
                 el.addEventListener('change', (e) => localStorage.setItem(chk.key, e.target.checked));
             });
+
+            const xInput = document.getElementById('xInput');
+            const savedX = localStorage.getItem('iprimos_x');
+            if (savedX !== null) {
+                xInput.value = savedX;
+            } else {
+                xInput.value = "84610182677"; 
+            }
+
+            xInput.addEventListener('input', (e) => {
+                localStorage.setItem('iprimos_x', e.target.value);
+            });
         });
 
         // ==========================================
-        // UTILIDADES DE TIEMPO
+        // UTILIDADES DE FORMATO
         // ==========================================
         function formatDuration(ms) {
-            // Función auxiliar para poner 4 decimales y cambiar punto por coma
-            const fmt = (num) => num.toFixed(4).replace('.', ',');
-
-            if (ms < 1000) return `${fmt(ms)} ms`;
+            if (ms < 1000) return `${ms.toFixed(1).replace('.', ',')} ms`;
             
-            const seconds = ms / 1000;
-            if (seconds < 60) return `${fmt(seconds)} seg`;
+            const totalSeconds = ms / 1000;
+            if (totalSeconds < 60) return `${totalSeconds.toFixed(1).replace('.', ',')} s`;
             
-            const mins = Math.floor(seconds / 60);
-            const secs = seconds % 60;
-            return `${mins}m ${fmt(secs)}s`;
+            const totalMinutes = Math.floor(totalSeconds / 60);
+            const secs = Math.floor(totalSeconds % 60);
+            if (totalMinutes < 60) return `${totalMinutes}m ${secs}s`;
+            
+            const totalHours = Math.floor(totalMinutes / 60);
+            const mins = totalMinutes % 60;
+            if (totalHours < 24) return `${totalHours}h ${mins}m`;
+            
+            const days = Math.floor(totalHours / 24);
+            const hours = totalHours % 24;
+            return `${days}d ${hours}h ${mins}m`;
         }
 
         function formatDateTime(timestamp) {
-            return new Date(timestamp).toLocaleTimeString();
+            const d = new Date(timestamp);
+            return d.toLocaleString('es-ES', { 
+                day: '2-digit', month: '2-digit', year: 'numeric',
+                hour: '2-digit', minute: '2-digit', second: '2-digit' 
+            });
         }
 
         function runBenchmarkSync(fn, arg) {
@@ -285,6 +351,8 @@
             let lastYield = startTime;
 
             for (let p = 2; p <= r; p++) {
+                if (cancelRequested) throw new Error('CANCELADO');
+
                 if (S[p] > S[p - 1]) {
                     const sp = S[p - 1], p2 = p * p;
                     for (let i = 1; i <= r; i++) {
@@ -314,13 +382,13 @@
                     const minRemaining = Math.max(0, estRemaining * 0.8);
                     const maxRemaining = estRemaining * 1.2;
 
-                    onProgress(progress, p, r, minRemaining, maxRemaining, timeElapsed);
+                    onProgress(progress, p, r, minRemaining, maxRemaining, startTime);
                     
                     await new Promise(resolve => setTimeout(resolve, 0));
                     lastYield = performance.now();
                 }
             }
-            onProgress(1, r, r, 0, 0, performance.now() - startTime);
+            onProgress(1, r, r, 0, 0, startTime);
             return S[n];
         }
 
@@ -335,9 +403,16 @@
             const doComb = document.getElementById('chk-comb').checked;
             const doFusion = document.getElementById('chk-fusion').checked;
 
-            const btn = document.getElementById('calcBtn');
-            btn.disabled = true;
-            btn.innerText = 'Calculando...';
+            // Configurar UI de botones
+            cancelRequested = false;
+            const btnCalc = document.getElementById('calcBtn');
+            const btnCancel = document.getElementById('cancelBtn');
+            
+            btnCalc.disabled = true;
+            btnCalc.style.display = 'none';
+            btnCancel.style.display = 'block';
+            btnCancel.disabled = false;
+            btnCancel.innerText = 'Cancelar';
 
             document.getElementById('card-exp').classList.toggle('disabled', !doExp);
             document.getElementById('card-comb').classList.toggle('disabled', !doComb);
@@ -346,64 +421,80 @@
             let resExpVal = null;
             let resCombVal = null;
 
-            if (doExp || doFusion) {
-                const { res, time } = runBenchmarkSync(explicitFormula, x);
-                resExpVal = res;
-                if (doExp) {
-                    document.getElementById('res-exp').innerText = Math.round(resExpVal).toLocaleString();
-                    document.getElementById('time-exp').innerText = `Tiempo: ${formatDuration(time)}`;
-                }
-            } else {
-                document.getElementById('res-exp').innerText = "-";
-                document.getElementById('time-exp').innerText = "Desactivado";
-            }
-
-            if (doComb || doFusion) {
-                const progressBox = document.getElementById('progress-container');
-                progressBox.style.display = 'block';
-                document.getElementById('progress-bar-fill').style.width = '0%';
-                document.getElementById('progress-percent').innerText = '0%';
-                
-                const startCombTime = performance.now();
-
-                const updateUI = (progress, currentP, maxP, minMs, maxMs, elapsedMs) => {
-                    document.getElementById('progress-bar-fill').style.width = `${(progress * 100).toFixed(2)}%`;
-                    document.getElementById('progress-percent').innerText = `${(progress * 100).toFixed(2)}%`;
-                    document.getElementById('range-pending').innerText = `${currentP.toLocaleString()} → ${maxP.toLocaleString()}`;
-                    document.getElementById('time-remaining').innerText = `${formatDuration(minMs)} - ${formatDuration(maxMs)}`;
-
-                    const now = Date.now();
-                    document.getElementById('time-start-est').innerText = `${formatDateTime(now - elapsedMs)} - ${formatDateTime(now)}`;
-                    document.getElementById('time-end-est').innerText = `${formatDateTime(now + minMs)} - ${formatDateTime(now + maxMs)}`;
-                };
-
-                resCombVal = await primeCountCombinatorialAsync(x, updateUI);
-                const timeComb = performance.now() - startCombTime;
-
-                progressBox.style.display = 'none';
-
-                if (doComb) {
-                    document.getElementById('res-comb').innerText = resCombVal.toLocaleString();
-                    document.getElementById('time-comb').innerText = `Tiempo: ${formatDuration(timeComb)}`;
+            try {
+                if (doExp || doFusion) {
+                    const { res, time } = runBenchmarkSync(explicitFormula, x);
+                    resExpVal = res;
+                    if (doExp) {
+                        document.getElementById('res-exp').innerText = Math.round(resExpVal).toLocaleString();
+                        document.getElementById('time-exp').innerText = `Tiempo: ${formatDuration(time)}`;
+                    }
                 } else {
-                    document.getElementById('res-comb').innerText = "-";
-                    document.getElementById('time-comb').innerText = "Desactivado";
+                    document.getElementById('res-exp').innerText = "-";
+                    document.getElementById('time-exp').innerText = "Desactivado";
                 }
 
-                if (doFusion) {
-                    document.getElementById('res-fusion').innerText = resCombVal.toLocaleString();
-                    document.getElementById('time-fusion').innerText = `Tiempo: ${formatDuration(timeComb)}`;
-                    let diff = Math.abs(Math.round(resExpVal) - resCombVal);
-                    let errorPorcentaje = (diff / resCombVal) * 100;
-                    document.getElementById('res-fusion').title = `Diferencia con Riemann: ${diff} (Error: ${errorPorcentaje.toFixed(4)}%)`;
+                if (doComb || doFusion) {
+                    const progressBox = document.getElementById('progress-container');
+                    progressBox.style.display = 'block';
+                    document.getElementById('progress-bar-fill').style.width = '0%';
+                    document.getElementById('progress-percent').innerText = '0%';
+                    
+                    const startCombTime = performance.now();
+
+                    const updateUI = (progress, currentP, maxP, minMs, maxMs, actualStartTime) => {
+                        document.getElementById('progress-bar-fill').style.width = `${(progress * 100).toFixed(2)}%`;
+                        document.getElementById('progress-percent').innerText = `${(progress * 100).toFixed(2)}%`;
+                        document.getElementById('range-pending').innerText = `${currentP.toLocaleString()} → ${maxP.toLocaleString()}`;
+                        document.getElementById('time-elapsed').innerText = formatDuration(performance.now() - actualStartTime);
+                        document.getElementById('time-remaining').innerText = `${formatDuration(minMs)} - ${formatDuration(maxMs)}`;
+
+                        const now = Date.now();
+                        document.getElementById('time-start-est').innerText = formatDateTime(now - (performance.now() - actualStartTime));
+                        document.getElementById('time-end-est').innerText = `${formatDateTime(now + minMs)} - ${formatDateTime(now + maxMs)}`;
+                    };
+
+                    resCombVal = await primeCountCombinatorialAsync(x, updateUI);
+                    const timeComb = performance.now() - startCombTime;
+
+                    progressBox.style.display = 'none';
+
+                    if (doComb) {
+                        document.getElementById('res-comb').innerText = resCombVal.toLocaleString();
+                        document.getElementById('time-comb').innerText = `Tiempo: ${formatDuration(timeComb)}`;
+                    } else {
+                        document.getElementById('res-comb').innerText = "-";
+                        document.getElementById('time-comb').innerText = "Desactivado";
+                    }
+
+                    if (doFusion) {
+                        document.getElementById('res-fusion').innerText = resCombVal.toLocaleString();
+                        document.getElementById('time-fusion').innerText = `Tiempo: ${formatDuration(timeComb)}`;
+                        let diff = Math.abs(Math.round(resExpVal) - resCombVal);
+                        let errorPorcentaje = (diff / resCombVal) * 100;
+                        document.getElementById('res-fusion').title = `Diferencia con Riemann: ${diff} (Error: ${errorPorcentaje.toFixed(4)}%)`;
+                    } else {
+                        document.getElementById('res-fusion').innerText = "-";
+                        document.getElementById('time-fusion').innerText = "Desactivado";
+                    }
+                }
+            } catch (error) {
+                if (error.message === 'CANCELADO') {
+                    document.getElementById('progress-container').style.display = 'none';
+                    document.getElementById('res-comb').innerText = "Cancelado";
+                    document.getElementById('res-fusion').innerText = "Cancelado";
+                    document.getElementById('time-comb').innerText = "Tiempo: -";
+                    document.getElementById('time-fusion').innerText = "Tiempo: -";
                 } else {
-                    document.getElementById('res-fusion').innerText = "-";
-                    document.getElementById('time-fusion').innerText = "Desactivado";
+                    console.error(error);
+                    alert("Ocurrió un error en el cálculo.");
                 }
+            } finally {
+                // Restaurar UI
+                btnCalc.disabled = false;
+                btnCalc.style.display = 'block';
+                btnCancel.style.display = 'none';
             }
-
-            btn.disabled = false;
-            btn.innerText = 'Calcular';
         }
     </script>
 </body>
