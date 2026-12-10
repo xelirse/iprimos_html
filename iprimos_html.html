@@ -218,12 +218,17 @@
         // UTILIDADES DE TIEMPO
         // ==========================================
         function formatDuration(ms) {
-            if (ms < 1000) return `${ms.toFixed(1)} ms`;
+            // Función auxiliar para poner 4 decimales y cambiar punto por coma
+            const fmt = (num) => num.toFixed(4).replace('.', ',');
+
+            if (ms < 1000) return `${fmt(ms)} ms`;
+            
             const seconds = ms / 1000;
-            if (seconds < 60) return `${seconds.toFixed(2)} seg`;
+            if (seconds < 60) return `${fmt(seconds)} seg`;
+            
             const mins = Math.floor(seconds / 60);
-            const secs = Math.floor(seconds % 60);
-            return `${mins}m ${secs}s`;
+            const secs = seconds % 60;
+            return `${mins}m ${fmt(secs)}s`;
         }
 
         function formatDateTime(timestamp) {
