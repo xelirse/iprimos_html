@@ -3,7 +3,7 @@
 ![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
 ![TailwindCSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)
-![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)
+![License: Public Domain](https://img.shields.io/badge/License-Public_Domain-brightgreen.svg?style=for-the-badge)
 
 Una herramienta web interactiva que calcula la función contadora de números primos **π(x)** de forma exacta y aproximada **sin utilizar la Criba de Eratóstenes** ni iterar sobre los números primos.
 
@@ -37,9 +37,9 @@ Combina la velocidad predictiva de la Fórmula Explícita con la certeza del Mé
 No necesitas instalar nada. Es un archivo HTML único con dependencias en CDN.
 
 1. Clona este repositorio:
-   ```bash
-   git clone https://github.com/tu-usuario/iprimos_html.git
-   ```
+    ```bash
+    git clone https://github.com/tu-usuario/iprimos_html.git
+    ```
 2. Abre el archivo `index.html` en cualquier navegador moderno (Chrome, Firefox, Edge, Safari).
 3. Introduce un número (por ejemplo, `20931457` o `1000000`) y presiona **Calcular**.
 
@@ -91,4 +91,6 @@ Las contribuciones son bienvenidas. Si deseas mejorar la precisión de la Fórmu
 
 ## 📄 Licencia
 
-Este proyecto está bajo la Licencia MIT. Consulta el archivo `LICENSE` para más detalles (o siéntete libre de usar el código libremente).
+Este proyecto está liberado al **Dominio Público** (Public Domain) bajo la licencia **Unlicense** / **CC0**. 
+
+No hay restricciones de copyright. Puedes copiar, modificar, distribuir y usar este código para cualquier propósito, comercial o no comercial, sin pedir permiso ni dar crédito.
