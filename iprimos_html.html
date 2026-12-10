@@ -59,7 +59,7 @@
             border: 1px solid var(--border-color);
         }
 
-        .input-group { flex: 1; min-width: 250px; }
+        .input-group { flex: 1; min-width: 200px; }
         .input-group label { display: block; font-size: 0.8rem; font-weight: 500; color: var(--text-muted); margin-bottom: 0.25rem; }
         input[type="number"] {
             width: 100%; padding: 0.5rem 0.75rem;
@@ -96,18 +96,12 @@
         .progress-bar-bg { width: 100%; height: 0.5rem; background-color: #374151; border-radius: 9999px; overflow: hidden; margin-bottom: 0.5rem; }
         .progress-bar-fill { height: 100%; background-color: var(--color-purple-bg); width: 0%; transition: width 0.1s linear; }
         
-        /* Nuevo diseño de las estadísticas en dos filas */
         .progress-details {
-            display: flex; 
-            flex-direction: column; 
-            gap: 0.5rem;
+            display: flex; flex-direction: column; gap: 0.5rem;
             font-size: 0.8rem; color: var(--text-muted);
             font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
         }
-        .detail-row {
-            display: grid;
-            gap: 0.5rem;
-        }
+        .detail-row { display: grid; gap: 0.5rem; }
         .detail-row.row-3 { grid-template-columns: repeat(3, 1fr); }
         .detail-row.row-2 { grid-template-columns: repeat(2, 1fr); }
         
@@ -117,36 +111,77 @@
         }
         .detail-row span { color: #ffffff; }
 
-        /* Ajuste responsivo para móviles */
         @media (max-width: 768px) {
             .detail-row.row-3 { grid-template-columns: 1fr 1fr; }
             .detail-row.row-2 { grid-template-columns: 1fr; }
         }
 
-        /* Grid de Resultados Compacto */
-        .results-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; }
-        @media (min-width: 768px) { .results-grid { grid-template-columns: repeat(3, 1fr); } }
-
-        .card {
-            background-color: var(--bg-card); padding: 1rem; border-radius: 0.5rem;
-            border: 1px solid var(--border-color); transition: opacity 0.3s;
+        /* === NUEVO LAYOUT DE 4 FILAS === */
+        .results-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
         }
-        .card.disabled { opacity: 0.4; }
-        .card.exp { border-color: var(--border-purple); }
-        .card.comb { border-color: var(--border-blue); }
-        .card.fusion { border-color: var(--border-green); }
 
-        .card h2 { font-size: 1rem; font-weight: 600; margin-bottom: 0.25rem; }
-        .card.exp h2 { color: var(--color-purple); }
-        .card.comb h2 { color: var(--color-blue); }
-        .card.fusion h2 { color: var(--color-green); }
+        .row-card {
+            background-color: var(--bg-card);
+            border-radius: 0.5rem;
+            padding: 0.85rem 1.25rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            transition: opacity 0.3s;
+        }
 
-        .card .subtitle { font-size: 0.7rem; color: var(--text-muted); margin-bottom: 0.5rem; }
-        .result-value { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 1.3rem; color: #ffffff; margin-bottom: 0.25rem; word-break: break-all; }
-        .time-value { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.75rem; color: var(--text-muted); }
-        .note { font-size: 0.7rem; margin-top: 0.5rem; opacity: 0.75; }
-        .note.yellow { color: var(--color-yellow); }
-        .note.green { color: var(--color-green); }
+        @media (min-width: 600px) {
+            .row-card {
+                flex-direction: row;
+                align-items: center;
+                justify-content: space-between;
+            }
+        }
+
+        .row-card.disabled { opacity: 0.4; }
+        
+        /* Estilos específicos por fila */
+        .row-card.original { border: 1px solid var(--color-purple); background-color: #2e1065; } /* Fondo ligeramente púrpura */
+        .row-card.exp { border: 1px solid var(--border-purple); }
+        .row-card.comb { border: 1px solid var(--border-blue); }
+        .row-card.fusion { border: 1px solid var(--border-green); }
+
+        .card-info h2 { font-size: 1rem; font-weight: 600; margin-bottom: 0.1rem; }
+        .row-card.original h2 { color: var(--color-purple); }
+        .row-card.exp h2 { color: var(--color-purple); }
+        .row-card.comb h2 { color: var(--color-blue); }
+        .row-card.fusion h2 { color: var(--color-green); }
+
+        .card-info .subtitle { font-size: 0.75rem; color: var(--text-muted); }
+        
+        .card-data {
+            text-align: right;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+        }
+        
+        @media (max-width: 600px) {
+            .card-data { text-align: left; align-items: flex-start; margin-top: 0.5rem; }
+        }
+
+        .result-value { 
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; 
+            font-size: 1.25rem; 
+            color: #ffffff; 
+            word-break: break-all; 
+            font-weight: 500;
+        }
+        
+        .time-value { 
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; 
+            font-size: 0.75rem; 
+            color: var(--text-muted); 
+            margin-top: 0.2rem;
+        }
     </style>
 </head>
 <body>
@@ -167,6 +202,7 @@
                 <label class="checkbox-label"><input type="checkbox" id="chk-exp" checked> Explícito</label>
                 <label class="checkbox-label"><input type="checkbox" id="chk-comb" checked> Combinatorio</label>
                 <label class="checkbox-label"><input type="checkbox" id="chk-fusion" checked> Fusión</label>
+                <label class="checkbox-label" style="color: var(--color-yellow);"><input type="checkbox" id="chk-grouping"> Agrupar de a 6</label>
             </div>
 
             <div class="btn-group">
@@ -185,7 +221,6 @@
                 <div id="progress-bar-fill" class="progress-bar-fill"></div>
             </div>
             
-            <!-- Estadísticas divididas en dos filas -->
             <div class="progress-details">
                 <div class="detail-row row-3">
                     <div title="Rango de primos que se están procesando">Primos: <span id="range-pending">-</span></div>
@@ -199,33 +234,56 @@
             </div>
         </div>
 
-        <div class="results-grid">
-            <!-- Método 1 -->
-            <div id="card-exp" class="card exp">
-                <h2>1. Fórmula Explícita</h2>
-                <div class="subtitle">Riemann R(x)</div>
-                <div id="res-exp" class="result-value">-</div>
-                <div id="time-exp" class="time-value">Tiempo: -</div>
-                <div class="note yellow">Precisión flotante JS.</div>
+        <!-- LAYOUT DE 4 FILAS -->
+        <div class="results-list">
+            
+            <!-- Fila 1: Número Original (Actualización en vivo) -->
+            <div class="row-card original">
+                <div class="card-info">
+                    <h2>Número Original</h2>
+                    <div class="subtitle">Valor de entrada (x)</div>
+                </div>
+                <div class="card-data">
+                    <div id="res-original" class="result-value">-</div>
+                </div>
             </div>
 
-            <!-- Método 2 -->
-            <div id="card-comb" class="card comb">
-                <h2>2. Combinatorio</h2>
-                <div class="subtitle">Algoritmo Lucy_Hedgehog</div>
-                <div id="res-comb" class="result-value">-</div>
-                <div id="time-comb" class="time-value">Tiempo: -</div>
-                <div class="note green">✓ Exacto.</div>
+            <!-- Fila 2: Explícito -->
+            <div id="card-exp" class="row-card exp">
+                <div class="card-info">
+                    <h2>1. Fórmula Explícita</h2>
+                    <div class="subtitle">Riemann R(x) (Aproximado)</div>
+                </div>
+                <div class="card-data">
+                    <div id="res-exp" class="result-value">-</div>
+                    <div id="time-exp" class="time-value">Tiempo: -</div>
+                </div>
             </div>
 
-            <!-- Método 3 -->
-            <div id="card-fusion" class="card fusion">
-                <h2>3. Fusión</h2>
-                <div class="subtitle">Híbrido</div>
-                <div id="res-fusion" class="result-value">-</div>
-                <div id="time-fusion" class="time-value">Tiempo: -</div>
-                <div class="note green">✓ Exacto + Rápido.</div>
+            <!-- Fila 3: Combinatorio -->
+            <div id="card-comb" class="row-card comb">
+                <div class="card-info">
+                    <h2>2. Combinatorio</h2>
+                    <div class="subtitle">Algoritmo Lucy_Hedgehog (Exacto)</div>
+                </div>
+                <div class="card-data">
+                    <div id="res-comb" class="result-value">-</div>
+                    <div id="time-comb" class="time-value">Tiempo: -</div>
+                </div>
             </div>
+
+            <!-- Fila 4: Fusión -->
+            <div id="card-fusion" class="row-card fusion">
+                <div class="card-info">
+                    <h2>3. Fusión</h2>
+                    <div class="subtitle">Híbrido (Exacto + Rápido)</div>
+                </div>
+                <div class="card-data">
+                    <div id="res-fusion" class="result-value">-</div>
+                    <div id="time-fusion" class="time-value">Tiempo: -</div>
+                </div>
+            </div>
+            
         </div>
     </div>
 
@@ -234,6 +292,7 @@
         // ESTADO GLOBAL Y CANCELACIÓN
         // ==========================================
         let cancelRequested = false;
+        let lastCalculatedValues = { x: null, exp: null, comb: null };
 
         function cancelarCalculo() {
             cancelRequested = true;
@@ -242,12 +301,65 @@
         }
 
         // ==========================================
-        // PERSISTENCIA (LOCAL STORAGE)
+        // LÓGICA DE FORMATEO DE NÚMEROS
+        // ==========================================
+        function formatNumber(num, groupBySix) {
+            if (num === null || num === undefined || isNaN(num)) return "-";
+            
+            const strNum = num.toString();
+            const parts = strNum.split('.');
+            let intPart = parts[0];
+            let decPart = parts.length > 1 ? parts[1] : null;
+
+            // Para la UI de la fórmula explícita, conservamos solo 2 decimales
+            if (decPart) decPart = decPart.substring(0, 2);
+
+            const size = groupBySix ? 6 : 3;
+            let formatted = '';
+
+            // Agrupar la parte entera
+            while (intPart.length > size) {
+                formatted = '.' + intPart.slice(-size) + formatted;
+                intPart = intPart.slice(0, -size);
+            }
+            formatted = intPart + formatted;
+
+            // Retornar con coma decimal si aplica
+            return decPart ? `${formatted},${decPart}` : formatted;
+        }
+
+        // Actualiza el número original y los resultados ya calculados al cambiar el checkbox
+        function actualizarVistaNumeros() {
+            const groupBySix = document.getElementById('chk-grouping').checked;
+            
+            // Fila 1: El número original siempre se lee del input
+            const rawX = parseInt(document.getElementById('xInput').value);
+            if (!isNaN(rawX)) {
+                document.getElementById('res-original').innerText = formatNumber(rawX, groupBySix);
+            } else {
+                document.getElementById('res-original').innerText = "-";
+            }
+
+            // Filas 2-4: Se actualizan solo si hay resultados calculados previamente
+            if (lastCalculatedValues.exp !== null && document.getElementById('chk-exp').checked) {
+                document.getElementById('res-exp').innerText = formatNumber(lastCalculatedValues.exp, groupBySix);
+            }
+            if (lastCalculatedValues.comb !== null && document.getElementById('chk-comb').checked) {
+                document.getElementById('res-comb').innerText = formatNumber(lastCalculatedValues.comb, groupBySix);
+            }
+            if (lastCalculatedValues.comb !== null && document.getElementById('chk-fusion').checked) {
+                document.getElementById('res-fusion').innerText = formatNumber(lastCalculatedValues.comb, groupBySix);
+            }
+        }
+
+        // ==========================================
+        // PERSISTENCIA Y EVENTOS (LOCAL STORAGE + INPUT)
         // ==========================================
         const checkboxes = [
             { id: 'chk-exp', key: 'iprimos_exp' },
             { id: 'chk-comb', key: 'iprimos_comb' },
-            { id: 'chk-fusion', key: 'iprimos_fusion' }
+            { id: 'chk-fusion', key: 'iprimos_fusion' },
+            { id: 'chk-grouping', key: 'iprimos_grouping' }
         ];
 
         window.addEventListener('DOMContentLoaded', () => {
@@ -255,7 +367,12 @@
                 const el = document.getElementById(chk.id);
                 const saved = localStorage.getItem(chk.key);
                 if (saved !== null) el.checked = saved === 'true';
-                el.addEventListener('change', (e) => localStorage.setItem(chk.key, e.target.checked));
+                el.addEventListener('change', (e) => {
+                    localStorage.setItem(chk.key, e.target.checked);
+                    if(chk.id === 'chk-grouping') {
+                        actualizarVistaNumeros();
+                    }
+                });
             });
 
             const xInput = document.getElementById('xInput');
@@ -266,13 +383,18 @@
                 xInput.value = "84610182677"; 
             }
 
+            // Se ejecuta cada vez que el usuario escribe
             xInput.addEventListener('input', (e) => {
                 localStorage.setItem('iprimos_x', e.target.value);
+                actualizarVistaNumeros(); // Actualiza la fila 1 en vivo
             });
+
+            // Inicializar la vista
+            actualizarVistaNumeros();
         });
 
         // ==========================================
-        // UTILIDADES DE FORMATO
+        // UTILIDADES DE TIEMPO
         // ==========================================
         function formatDuration(ms) {
             if (ms < 1000) return `${ms.toFixed(1).replace('.', ',')} ms`;
@@ -317,7 +439,7 @@
         }
 
         // ==========================================
-        // MÉTODO 1: FÓRMULA EXPLÍCITA (RIEMANN)
+        // MÉTODOS MATEMÁTICOS
         // ==========================================
         const zeta = [0, 0, 1.6449340668482264, 1.2020569031595942, 1.082323233711138, 1.0369277551433699, 1.0173430619844491, 1.0083492773819228, 1.0040773561979443, 1.0020083928260822, 1.000994575127818];
         function RiemannR(x) {
@@ -336,9 +458,6 @@
             return R - (correction / lnx);
         }
 
-        // ==========================================
-        // MÉTODO 2: COMBINATORIO ASÍNCRONO
-        // ==========================================
         async function primeCountCombinatorialAsync(n, onProgress) {
             if (n < 2) return 0;
             const r = Math.floor(Math.sqrt(n));
@@ -393,7 +512,7 @@
         }
 
         // ==========================================
-        // INTERFAZ Y EJECUCIÓN
+        // INTERFAZ Y EJECUCIÓN PRINCIPAL
         // ==========================================
         async function calcular() {
             const x = parseInt(document.getElementById('xInput').value);
@@ -403,7 +522,6 @@
             const doComb = document.getElementById('chk-comb').checked;
             const doFusion = document.getElementById('chk-fusion').checked;
 
-            // Configurar UI de botones
             cancelRequested = false;
             const btnCalc = document.getElementById('calcBtn');
             const btnCancel = document.getElementById('cancelBtn');
@@ -414,24 +532,28 @@
             btnCancel.disabled = false;
             btnCancel.innerText = 'Cancelar';
 
+            // Aplicar estilo desactivado si no está seleccionado
             document.getElementById('card-exp').classList.toggle('disabled', !doExp);
             document.getElementById('card-comb').classList.toggle('disabled', !doComb);
             document.getElementById('card-fusion').classList.toggle('disabled', !doFusion);
             
-            let resExpVal = null;
-            let resCombVal = null;
+            lastCalculatedValues = { x: x, exp: null, comb: null };
+
+            // Limpiar resultados de las filas 2, 3 y 4
+            document.getElementById('res-exp').innerText = "-";
+            document.getElementById('time-exp').innerText = "Tiempo: -";
+            document.getElementById('res-comb').innerText = "-";
+            document.getElementById('time-comb').innerText = "Tiempo: -";
+            document.getElementById('res-fusion').innerText = "-";
+            document.getElementById('time-fusion').innerText = "Tiempo: -";
 
             try {
                 if (doExp || doFusion) {
                     const { res, time } = runBenchmarkSync(explicitFormula, x);
-                    resExpVal = res;
+                    lastCalculatedValues.exp = res;
                     if (doExp) {
-                        document.getElementById('res-exp').innerText = Math.round(resExpVal).toLocaleString();
                         document.getElementById('time-exp').innerText = `Tiempo: ${formatDuration(time)}`;
                     }
-                } else {
-                    document.getElementById('res-exp').innerText = "-";
-                    document.getElementById('time-exp').innerText = "Desactivado";
                 }
 
                 if (doComb || doFusion) {
@@ -445,7 +567,7 @@
                     const updateUI = (progress, currentP, maxP, minMs, maxMs, actualStartTime) => {
                         document.getElementById('progress-bar-fill').style.width = `${(progress * 100).toFixed(2)}%`;
                         document.getElementById('progress-percent').innerText = `${(progress * 100).toFixed(2)}%`;
-                        document.getElementById('range-pending').innerText = `${currentP.toLocaleString()} → ${maxP.toLocaleString()}`;
+                        document.getElementById('range-pending').innerText = `${currentP.toLocaleString('es-ES')} → ${maxP.toLocaleString('es-ES')}`;
                         document.getElementById('time-elapsed').innerText = formatDuration(performance.now() - actualStartTime);
                         document.getElementById('time-remaining').innerText = `${formatDuration(minMs)} - ${formatDuration(maxMs)}`;
 
@@ -454,30 +576,23 @@
                         document.getElementById('time-end-est').innerText = `${formatDateTime(now + minMs)} - ${formatDateTime(now + maxMs)}`;
                     };
 
-                    resCombVal = await primeCountCombinatorialAsync(x, updateUI);
+                    const resCombVal = await primeCountCombinatorialAsync(x, updateUI);
                     const timeComb = performance.now() - startCombTime;
 
                     progressBox.style.display = 'none';
+                    lastCalculatedValues.comb = resCombVal;
 
                     if (doComb) {
-                        document.getElementById('res-comb').innerText = resCombVal.toLocaleString();
                         document.getElementById('time-comb').innerText = `Tiempo: ${formatDuration(timeComb)}`;
-                    } else {
-                        document.getElementById('res-comb').innerText = "-";
-                        document.getElementById('time-comb').innerText = "Desactivado";
                     }
-
                     if (doFusion) {
-                        document.getElementById('res-fusion').innerText = resCombVal.toLocaleString();
                         document.getElementById('time-fusion').innerText = `Tiempo: ${formatDuration(timeComb)}`;
-                        let diff = Math.abs(Math.round(resExpVal) - resCombVal);
-                        let errorPorcentaje = (diff / resCombVal) * 100;
-                        document.getElementById('res-fusion').title = `Diferencia con Riemann: ${diff} (Error: ${errorPorcentaje.toFixed(4)}%)`;
-                    } else {
-                        document.getElementById('res-fusion').innerText = "-";
-                        document.getElementById('time-fusion').innerText = "Desactivado";
                     }
                 }
+
+                // Imprimir los números con el formato seleccionado
+                actualizarVistaNumeros();
+
             } catch (error) {
                 if (error.message === 'CANCELADO') {
                     document.getElementById('progress-container').style.display = 'none';
@@ -490,7 +605,6 @@
                     alert("Ocurrió un error en el cálculo.");
                 }
             } finally {
-                // Restaurar UI
                 btnCalc.disabled = false;
                 btnCalc.style.display = 'block';
                 btnCancel.style.display = 'none';

@@ -7,35 +7,36 @@
 
 Una herramienta web interactiva y de código abierto que calcula la función contadora de números primos **π(x)** de forma exacta y aproximada **sin utilizar la Criba de Eratóstenes** ni iterar sobre los números primos.
 
-El proyecto está construido en un solo archivo `index.html` (sin dependencias externas, usando Vanilla JavaScript y CSS nativo) e implementa tres enfoques matemáticos y computacionales avanzados. Además, cuenta con un sistema de cálculo asíncrono que permite visualizar el progreso y cancelar la operación en tiempo real.
+El proyecto está construido en un solo archivo `index.html` (sin dependencias externas, usando Vanilla JavaScript y CSS nativo) e implementa tres enfoques matemáticos y computacionales avanzados. Cuenta con un sistema de cálculo asíncrono para procesos largos, control de progreso detallado y una interfaz optimizada para la lectura de grandes números.
 
 ---
 
 ## 🚀 Características
 
 *   **Tres métodos de cálculo:** Explícito (Riemann), Combinatorio (Lucy_Hedgehog) y Fusión.
-*   **Cero dependencias:** No utiliza frameworks CSS ni librerías JS externas. Todo el diseño y la lógica son nativos.
-*   **Cálculo asíncrono:** El algoritmo combinatorio cede el control al navegador periódicamente para evitar que la página se congele.
-*   **Control total:** Botón de cancelación para detener cálculos prolongados de forma limpia.
-*   **Estadísticas en tiempo real:** Muestra el porcentaje de progreso, el rango actual de primos procesados, el tiempo transcurrido, el tiempo restante estimado (con un margen de error del ±20%) y las fechas exactas de inicio y fin estimado.
-*   **Persistencia:** El estado de los *checkboxes* y el último valor de *x* introducido se guardan automáticamente en el `localStorage` del navegador.
-*   **Formato localizado:** Tiempos e indicadores adaptados al formato en español (uso de coma decimal, escalado automático de milisegundos a días, y fechas completas).
-*   **Interfaz compacta y responsiva:** Diseñada para maximizar el espacio de pantalla.
+*   **Cero dependencias:** Todo el diseño y la lógica están hechos con CSS y JavaScript nativos.
+*   **Cálculo asíncrono:** El algoritmo combinatorio cede el control al navegador para evitar que la página se congele, permitiendo cancelar la operación en cualquier momento.
+*   **Estadísticas en tiempo real:** Muestra el porcentaje de progreso, el rango actual de primos procesados, tiempo transcurrido, tiempo restante estimado (con margen de error) y fechas exactas de inicio y fin estimado.
+*   **Formateo de números personalizable:** Permite agrupar los números visualmente de a 3 dígitos (miles) o de a 6 dígitos (millones/millares de millones) mediante un *checkbox*.
+*   **Actualización en vivo:** El número original se muestra formateado en su propia fila y se actualiza automáticamente mientras se escribe, sin necesidad de presionar "Calcular".
+*   **Persistencia:** El valor de entrada, el estado de los *checkboxes* y la preferencia de agrupación se guardan en el `localStorage`.
+*   **Formato localizado:** Tiempos adaptados al español (coma decimal, escalado de ms a días) y fechas con formato `DD/MM/YYYY HH:MM:SS`.
+*   **Interfaz compacta:** Diseño en 4 filas para facilitar la lectura.
 
 ### Los Métodos
 
 #### 1. Fórmula Explícita de Riemann (Analítico)
 Utiliza la **Función R(x)** de Riemann, calculada mediante la Serie de Gram, y le suma las correcciones de los primeros 10 **ceros no triviales de la función Zeta de Riemann**.
 *   **Precisión:** Altísima aproximación (error < 0.04%).
-*   **Nota técnica:** Limitado por la precisión de punto flotante de 64 bits (Float64) de JavaScript. Para valores muy grandes, devuelve un decimal aproximado, no el entero exacto.
+*   **Nota técnica:** Limitado por la precisión de punto flotante de 64 bits (Float64) de JavaScript. Devuelve un decimal aproximado, no el entero exacto.
 
 #### 2. Algoritmo Combinatorio (Exacto)
 Implementa el algoritmo **Lucy_Hedgehog** (una variante optimizada del algoritmo de Meissel-Lehmer). En lugar de buscar primos, cuenta las actualizaciones en un mapa dinámico de divisores. Al ser asíncrono, reporta su progreso basándose en el divisor `p` actual frente al límite `r`.
 *   **Precisión:** **Exacta**.
-*   **Complejidad:** $\mathcal{O}(x^{3/4})$, lo que permite calcular π(20,000,000) en milisegundos directamente en el navegador.
+*   **Complejidad:** $\mathcal{O}(x^{3/4})$.
 
 #### 3. Método de Fusión (Híbrido)
-Combina la velocidad predictiva de la Fórmula Explícita con la certeza del Método Combinatorio. Usa Riemann para estimar el valor y el Combinatorio para obtener el entero exacto.
+Combina la velocidad de la Fórmula Explícita con la certeza del Método Combinatorio. Usa Riemann para estimar y el Combinatorio para validar y obtener el entero exacto.
 
 ---
 
@@ -48,9 +49,9 @@ No necesitas instalar nada. Es un archivo HTML estático.
     git clone https://github.com/xelirse/iprimos_html.git
     ```
 2. Abre el archivo `index.html` en cualquier navegador moderno (Chrome, Firefox, Edge, Safari).
-3. Introduce un número (por ejemplo, `20931457` o `1000000`), selecciona los métodos que desees y presiona **Calcular**. Si el cálculo es largo, puedes presionar **Cancelar** en cualquier momento.
+3. Introduce un número (por ejemplo, `20931457`), selecciona los métodos y presiona **Calcular**. Si el cálculo es largo, puedes presionar **Cancelar**.
 
-*(También puedes desplegarlo fácilmente usando GitHub Pages directamente desde la configuración del repositorio).*
+*(También puedes desplegarlo usando GitHub Pages desde la configuración del repositorio).*
 
 ---
 
@@ -88,7 +89,7 @@ El método `primeCountCombinatorialAsync(n)` utiliza una estructura de datos bas
 
 *   **HTML5** (Semántico)
 *   **Vanilla JavaScript** (Sin frameworks, matemáticas puras y asincronía)
-*   **CSS3 Nativo** (Variables CSS, Flexbox, Grid, sin Tailwind ni Bootstrap)
+*   **CSS3 Nativo** (Variables CSS, Flexbox, Grid)
 *   **Web Storage API** (`localStorage` para preferencias y estado)
 *   **Performance API** (`performance.now()` para el control preciso del tiempo)
 
