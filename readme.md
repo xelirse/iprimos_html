@@ -38,7 +38,7 @@ No necesitas instalar nada. Es un archivo HTML único con dependencias en CDN.
 
 1. Clona este repositorio:
     ```bash
-    git clone https://github.com/tu-usuario/iprimos_html.git
+    git clone https://github.com/xelirse/iprimos_html.git
     ```
 2. Abre el archivo `index.html` en cualquier navegador moderno (Chrome, Firefox, Edge, Safari).
 3. Introduce un número (por ejemplo, `20931457` o `1000000`) y presiona **Calcular**.
