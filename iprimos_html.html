@@ -6,7 +6,7 @@
     <title>Calculadora Exacta de Números Primos π(x)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        /* Estilos personalizados para los inputs */
+        /* Estilos personalizados para los inputs numéricos */
         input[type=number]::-webkit-inner-spin-button, 
         input[type=number]::-webkit-outer-spin-button { 
             -webkit-appearance: none; 
@@ -16,7 +16,7 @@
 </head>
 <body class="bg-gray-900 text-gray-200 font-sans min-h-screen p-6">
 
-    <div class="max-w-4xl mx-auto">
+    <div class="max-w-5xl mx-auto">
         <header class="text-center mb-8">
             <h1 class="text-3xl font-bold text-purple-400 mb-2">Contador de Primos π(x)</h1>
             <p class="text-gray-400">Cálculo exacto sin criba usando Métodos Explícitos y Combinatorios</p>
@@ -30,13 +30,34 @@
                    placeholder="Introduce un número entero...">
         </div>
 
-        <button onclick="calcular()" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-4 rounded-lg transition-colors mb-8">
+        <!-- Controles de Checkbox -->
+        <div class="mb-6 bg-gray-800 p-4 rounded-lg border border-gray-700 flex flex-wrap items-center gap-6">
+            <span class="text-sm font-medium text-gray-400">Métodos a calcular:</span>
+            
+            <label class="flex items-center gap-2 cursor-pointer group">
+                <input type="checkbox" id="chk-exp" checked class="w-5 h-5 rounded border-gray-600 bg-gray-900 text-purple-600 focus:ring-purple-500 focus:ring-2 cursor-pointer">
+                <span class="text-gray-300 group-hover:text-white transition-colors">Explícito (Riemann)</span>
+            </label>
+            
+            <label class="flex items-center gap-2 cursor-pointer group">
+                <input type="checkbox" id="chk-comb" checked class="w-5 h-5 rounded border-gray-600 bg-gray-900 text-blue-600 focus:ring-blue-500 focus:ring-2 cursor-pointer">
+                <span class="text-gray-300 group-hover:text-white transition-colors">Combinatorio (Lucy)</span>
+            </label>
+
+            <label class="flex items-center gap-2 cursor-pointer group">
+                <input type="checkbox" id="chk-fusion" checked class="w-5 h-5 rounded border-gray-600 bg-gray-900 text-green-600 focus:ring-green-500 focus:ring-2 cursor-pointer">
+                <span class="text-gray-300 group-hover:text-white transition-colors">Fusión (Híbrido)</span>
+            </label>
+        </div>
+
+        <button onclick="calcular()" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-4 rounded-lg transition-colors mb-8 shadow-lg shadow-purple-900/50">
             Calcular π(x)
         </button>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <!-- Tarjetas de Resultados -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 transition-all duration-300">
             <!-- Método 1: Explícito -->
-            <div class="bg-gray-800 p-6 rounded-lg border border-purple-900 shadow-lg">
+            <div id="card-exp" class="bg-gray-800 p-6 rounded-lg border border-purple-900 shadow-lg transition-opacity duration-300">
                 <h2 class="text-lg font-semibold text-purple-400 mb-2">1. Fórmula Explícita</h2>
                 <p class="text-xs text-gray-400 mb-4">Riemann R(x) + Primeros ceros de Zeta</p>
                 <div id="res-exp" class="text-2xl font-mono text-white mb-2">-</div>
@@ -45,7 +66,7 @@
             </div>
 
             <!-- Método 2: Combinatorio -->
-            <div class="bg-gray-800 p-6 rounded-lg border border-blue-900 shadow-lg">
+            <div id="card-comb" class="bg-gray-800 p-6 rounded-lg border border-blue-900 shadow-lg transition-opacity duration-300">
                 <h2 class="text-lg font-semibold text-blue-400 mb-2">2. Combinatorio</h2>
                 <p class="text-xs text-gray-400 mb-4">Algoritmo Lucy_Hedgehog (Exacto)</p>
                 <div id="res-comb" class="text-2xl font-mono text-white mb-2">-</div>
@@ -54,7 +75,7 @@
             </div>
 
             <!-- Método 3: Fusión -->
-            <div class="bg-gray-800 p-6 rounded-lg border border-green-900 shadow-lg">
+            <div id="card-fusion" class="bg-gray-800 p-6 rounded-lg border border-green-900 shadow-lg transition-opacity duration-300">
                 <h2 class="text-lg font-semibold text-green-400 mb-2">3. Fusión</h2>
                 <p class="text-xs text-gray-400 mb-4">Aproximación Exp. + Ajuste Exacto</p>
                 <div id="res-fusion" class="text-2xl font-mono text-white mb-2">-</div>
@@ -68,60 +89,47 @@
         // ==========================================
         // MÉTODO 1: FÓRMULA EXPLÍCITA (RIEMANN)
         // ==========================================
-        
-        // Valores precalculados de Zeta(s) para la serie de Gram
         const zeta = [0, 0, 1.6449340668482264, 1.2020569031595942, 1.082323233711138, 
                       1.0369277551433699, 1.0173430619844491, 1.0083492773819228, 
                       1.0040773561979443, 1.0020083928260822, 1.000994575127818];
 
-        // Función R(x) usando la Serie de Gram
         function RiemannR(x) {
             if (x <= 0) return 0;
             let sum = 1;
             let lnx = Math.log(x);
             let term = 1;
-            for (let k = 1; k <= 20; k++) { // 20 términos son suficientes
+            for (let k = 1; k <= 20; k++) {
                 term *= lnx / k;
                 sum += term / (k * zeta[k + 1] || 1);
             }
             return sum;
         }
 
-        // Primeros 10 ceros no triviales de la función Zeta (partes imaginarias)
         const zeros = [14.134725, 21.022039, 25.010857, 30.424876, 32.935061, 
                        37.586178, 40.918719, 43.327073, 48.005150, 49.773832];
 
-        // Fórmula explícita (Aproximación)
         function explicitFormula(x) {
             let R = RiemannR(x);
             let correction = 0;
             let lnx = Math.log(x);
             let sqrtx = Math.sqrt(x);
             
-            // Añadimos la contribución de los primeros ceros
             for (let i = 0; i < zeros.length; i++) {
                 let gamma = zeros[i];
-                // Aproximación de la oscilación de los ceros
-                // La contribución real es 2 * Re(Ei((0.5 + i*gamma) * lnx))
-                // Usamos una aproximación asintótica para Ei complejo
                 let oscillation = (Math.cos(gamma * lnx) / (0.5 * 0.5 + gamma * gamma)) * sqrtx;
                 correction += oscillation;
             }
-            
-            // La corrección se divide por ln(x)
             return R - (correction / lnx);
         }
 
         // ==========================================
         // MÉTODO 2: COMBINATORIO (LUCY_HEDGEHOG)
         // ==========================================
-        
         function primeCountCombinatorial(n) {
             if (n < 2) return 0;
             const r = Math.floor(Math.sqrt(n));
             const S = {};
             
-            // Inicialización
             for (let i = 1; i <= r; i++) {
                 S[Math.floor(n / i)] = Math.floor(n / i) - 1;
             }
@@ -129,19 +137,16 @@
                 S[i] = i - 1;
             }
             
-            // Cribado combinatorio
             for (let p = 2; p <= r; p++) {
-                if (S[p] > S[p - 1]) { // p es primo
+                if (S[p] > S[p - 1]) {
                     const sp = S[p - 1];
                     const p2 = p * p;
                     
-                    // Actualizar valores grandes
                     for (let i = 1; i <= r; i++) {
                         const v = Math.floor(n / i);
                         if (v < p2) break;
                         S[v] -= S[Math.floor(v / p)] - sp;
                     }
-                    // Actualizar valores pequeños
                     for (let v = r; v >= p2; v--) {
                         S[v] -= S[Math.floor(v / p)] - sp;
                     }
@@ -153,7 +158,6 @@
         // ==========================================
         // INTERFAZ Y EJECUCIÓN
         // ==========================================
-
         function calcular() {
             const x = parseInt(document.getElementById('xInput').value);
             
@@ -162,36 +166,66 @@
                 return;
             }
 
+            // Obtener estado de los checkboxes
+            const doExp = document.getElementById('chk-exp').checked;
+            const doComb = document.getElementById('chk-comb').checked;
+            const doFusion = document.getElementById('chk-fusion').checked;
+
+            // Controlar opacidad de las tarjetas
+            document.getElementById('card-exp').style.opacity = doExp ? '1' : '0.4';
+            document.getElementById('card-comb').style.opacity = doComb ? '1' : '0.4';
+            document.getElementById('card-fusion').style.opacity = doFusion ? '1' : '0.4';
+
+            let resExpVal = null;
+            let resCombVal = null;
+
             // --- Ejecutar Método 1 ---
-            let t0 = performance.now();
-            let resExp = explicitFormula(x);
-            let t1 = performance.now();
-            document.getElementById('res-exp').innerText = Math.round(resExp).toLocaleString();
-            document.getElementById('time-exp').innerText = `Tiempo: ${(t1 - t0).toFixed(2)} ms`;
+            if (doExp || doFusion) { // Lo calculamos si está marcado o si Fusión lo necesita
+                let t0 = performance.now();
+                resExpVal = explicitFormula(x);
+                let t1 = performance.now();
+                
+                if (doExp) {
+                    document.getElementById('res-exp').innerText = Math.round(resExpVal).toLocaleString();
+                    document.getElementById('time-exp').innerText = `Tiempo: ${(t1 - t0).toFixed(2)} ms`;
+                }
+            } else {
+                document.getElementById('res-exp').innerText = "-";
+                document.getElementById('time-exp').innerText = "Desactivado";
+            }
 
             // --- Ejecutar Método 2 ---
-            t0 = performance.now();
-            let resComb = primeCountCombinatorial(x);
-            t1 = performance.now();
-            document.getElementById('res-comb').innerText = resComb.toLocaleString();
-            document.getElementById('time-comb').innerText = `Tiempo: ${(t1 - t0).toFixed(2)} ms`;
+            if (doComb || doFusion) { // Lo calculamos si está marcado o si Fusión lo necesita
+                let t0 = performance.now();
+                resCombVal = primeCountCombinatorial(x);
+                let t1 = performance.now();
+                
+                if (doComb) {
+                    document.getElementById('res-comb').innerText = resCombVal.toLocaleString();
+                    document.getElementById('time-comb').innerText = `Tiempo: ${(t1 - t0).toFixed(2)} ms`;
+                }
+            } else {
+                document.getElementById('res-comb').innerText = "-";
+                document.getElementById('time-comb').innerText = "Desactivado";
+            }
 
             // --- Ejecutar Método 3 (Fusión) ---
-            t0 = performance.now();
-            // Fusión: Usamos la aproximación explícita para acotar, 
-            // pero confiamos en el combinatorio para el valor final exacto.
-            // En un caso real, el combinatorio se ejecutaría solo si la 
-            // aproximación no es lo suficientemente precisa.
-            let fusionVal = primeCountCombinatorial(x);
-            let diff = Math.abs(Math.round(resExp) - fusionVal);
-            t1 = performance.now();
-            
-            document.getElementById('res-fusion').innerText = fusionVal.toLocaleString();
-            document.getElementById('time-fusion').innerText = `Tiempo: ${(t1 - t0).toFixed(2)} ms`;
-            
-            // Mostrar cuán cerca estuvo la explícita
-            let errorPorcentaje = (diff / fusionVal) * 100;
-            document.getElementById('res-fusion').title = `La fórmula explícita se desvió por ${diff} (Error: ${errorPorcentaje.toFixed(4)}%)`;
+            if (doFusion) {
+                let t0 = performance.now();
+                // El valor exacto de Fusión es el Combinatorio, usando el Explícito para validar.
+                let fusionVal = resCombVal; 
+                let diff = Math.abs(Math.round(resExpVal) - fusionVal);
+                let t1 = performance.now();
+                
+                document.getElementById('res-fusion').innerText = fusionVal.toLocaleString();
+                document.getElementById('time-fusion').innerText = `Tiempo: ${(t1 - t0).toFixed(2)} ms`;
+                
+                let errorPorcentaje = (diff / fusionVal) * 100;
+                document.getElementById('res-fusion').title = `La fórmula explícita se desvió por ${diff} (Error: ${errorPorcentaje.toFixed(4)}%)`;
+            } else {
+                document.getElementById('res-fusion').innerText = "-";
+                document.getElementById('time-fusion').innerText = "Desactivado";
+            }
         }
 
         // Calcular por defecto al cargar
