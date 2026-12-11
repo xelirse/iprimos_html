@@ -20,7 +20,8 @@ Ambas versiones implementan tres enfoques matemáticos y computacionales avanzad
 ## 🚀 Características
 
 *   **Tres métodos de cálculo:** Explícito (Riemann), Combinatorio (Lucy_Hedgehog) y Fusión.
-*   **Alta precisión:** La Fórmula Explícita utiliza `decimal.js` (Web) o `MPFR` (C) para garantizar hasta 50 cifras de precisión, mostrando los resultados con 4 decimales.
+*   **Alta precisión y soporte de 47 dígitos:** La Fórmula Explícita utiliza `decimal.js` (Web) o `MPFR` (C) para garantizar hasta 50 cifras de precisión, mostrando los resultados con 4 decimales. La entrada de texto soporta hasta 47 dígitos en la versión de C.
+*   **Selector de RAM (Versión C):** Un menú desplegable permite seleccionar el límite de memoria RAM (desde 2 GB hasta 512 GB) para calcular con seguridad cuánto puede escalar el algoritmo Combinatorio antes de abortar por falta de memoria.
 *   **Diseño en 4 filas:** Interfaz optimizada para facilitar la lectura, con el número original en la primera fila y los tres métodos a continuación.
 *   **Actualización en vivo:** El número original se formatea y actualiza automáticamente mientras se escribe.
 *   **Agrupación personalizable:** Un *checkbox* permite agrupar visualmente los números en bloques de 3 dígitos (miles) o de 6 dígitos (millones/millares de millones).
@@ -28,20 +29,19 @@ Ambas versiones implementan tres enfoques matemáticos y computacionales avanzad
 *   **Estadísticas detalladas:** Muestra porcentaje de progreso, iteración actual, tiempo transcurrido, tiempo restante (mínimo y máximo) y fechas exactas de inicio y fin estimado (formato `DD/MM/YYYY HH:MM:SS`). Los tiempos están alineados con espacios para una lectura uniforme.
 *   **Entrada de texto avanzada:** Soporte para menú contextual (Clic derecho: Cortar, Copiar, Pegar, Seleccionar todo) y atajos de teclado (`Ctrl+C`, `Ctrl+V`, `Ctrl+X`, `Ctrl+A`, `Shift + Flechas`, `Home`, `End`).
 *   **Persistencia:** El valor de `x`, el estado de los *checkboxes* y la preferencia de agrupación se guardan en el `localStorage` (Web) o en un archivo de configuración local (C).
-*   **Cero dependencias de UI en la Web:** No utiliza frameworks CSS ni librerías de interfaz externas.
 
 ### Los Métodos
 
 #### 1. Fórmula Explícita de Riemann (Analítico)
 Utiliza la **Función R(x)** de Riemann, calculada mediante la Serie de Gram, y le suma las correcciones de los primeros 10 **ceros no triviales de la función Zeta de Riemann**.
 *   **Precisión:** Altísima aproximación asintótica (error < 0.04%).
-*   **Nota técnica:** Soporta números de entrada de hasta 50 dígitos sin perder precisión, aunque el resultado final sea un decimal aproximado, no un entero exacto.
+*   **Nota técnica:** Soporta números de entrada de hasta 47 dígitos sin perder precisión, aunque el resultado final sea un decimal aproximado, no un entero exacto.
 
 #### 2. Algoritmo Combinatorio (Exacto)
 Implementa el algoritmo **Lucy_Hedgehog** (una variante optimizada del algoritmo de Meissel-Lehmer). En lugar de buscar primos, cuenta las actualizaciones en un mapa dinámico de divisores. Al ser asíncrono, reporta su progreso basándose en el divisor `p` actual frente al límite `r`.
 *   **Precisión:** **Exacta**.
 *   **Complejidad:** O(x<sup>3/4</sup>).
-*   **Límite:** Debido al uso de memoria RAM para almacenar los mapas, está limitado a valores de hasta 10<sup>15</sup>.
+*   **Límite:** Debido al uso de memoria RAM para almacenar los mapas, está limitado a lo que permita tu equipo y por el tipo de dato `uint64_t` (hasta x ≈ 18.4 trillones). En caso de exceder la RAM seleccionada o el límite de 64 bits, el programa mostrará "Límite excedido" y solo calculará la Fórmula Explícita.
 
 #### 3. Método de Fusión (Híbrido)
 Combina la velocidad de la Fórmula Explícita con la certeza del Método Combinatorio. Usa Riemann para estimar el valor y el Combinatorio para validar y obtener el entero exacto.
@@ -58,10 +58,8 @@ No necesitas instalar nada. Es un archivo HTML estático.
     ```bash
     git clone https://github.com/xelirse/iprimos_html.git
     ```
-2. Abre el archivo `index.html` en cualquier navegador moderno (Chrome, Firefox, Edge, Safari).
+2. Abre el archivo `index.html` en cualquier navegador moderno.
 3. Introduce un número (por ejemplo, `20931457`), selecciona los métodos deseados y presiona **Calcular**.
-
-*(También puedes desplegarlo fácilmente usando GitHub Pages desde la configuración del repositorio).*
 
 ### Versión C + SDL2
 
@@ -125,11 +123,11 @@ El método `primeCountCombinatorialAsync(n)` (Web) y `comb_worker` (C) utilizan 
 
 | Método | Exactitud | Velocidad | Límite Práctico |
 | :--- | :--- | :--- | :--- |
-| **Explícito** | Aproximada (50 cifras) | Inmediata | Depende de la longitud de la entrada |
-| **Combinatorio** | **100% Exacta** | Rápida | 10<sup>15</sup> (limitado por memoria RAM) |
+| **Explícito** | Aproximada (50 cifras) | Inmediata | 47 dígitos en C (depende de la memoria de MPFR) |
+| **Combinatorio** | **100% Exacta** | Rápida | Limitado por la RAM seleccionada y el límite de `uint64_t` (~1.8×10<sup>19</sup>) |
 | **Fusión** | **100% Exacta** | Rápida | Usa Combinatorio + validación |
 
-> **⚠️ Advertencia:** Si intentas calcular un número mayor a 10<sup>15</sup>, el método combinatorio fallará o colapsará por falta de memoria. La aplicación mostrará un aviso ("Límite excedido") y solo calculará la Fórmula Explícita.
+> **⚠️ Advertencia:** Si intentas calcular un número mayor a lo que permite el tipo de dato `uint64_t` (aprox. 1.8×10<sup>19</sup>) o mayor a la RAM que hayas seleccionado, el método combinatorio fallará de forma segura. La aplicación mostrará un aviso ("Límite excedido") y solo calculará la Fórmula Explícita.
 
 ---
 
@@ -153,7 +151,7 @@ El método `primeCountCombinatorialAsync(n)` (Web) y `comb_worker` (C) utilizan 
 
 ## 🤝 Contribuciones
 
-Las contribuciones son bienvenidas. Si deseas optimizar el uso de memoria del método combinatorio para superar el límite de 10<sup>15</sup>, o si deseas añadir más ceros de Zeta precalculados, ¡siéntete libre de hacer un Pull Request!
+Las contribuciones son bienvenidas. Si deseas optimizar el uso de memoria del método combinatorio, o si deseas añadir más ceros de Zeta precalculados, ¡siéntete libre de hacer un Pull Request!
 
 ## 📄 Licencia
 
