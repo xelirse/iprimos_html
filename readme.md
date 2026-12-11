@@ -7,36 +7,37 @@
 
 Una herramienta web interactiva y de código abierto que calcula la función contadora de números primos **π(x)** de forma exacta y aproximada **sin utilizar la Criba de Eratóstenes** ni iterar sobre los números primos.
 
-El proyecto está construido en un solo archivo `index.html` (sin dependencias externas, usando Vanilla JavaScript y CSS nativo) e implementa tres enfoques matemáticos y computacionales avanzados. Cuenta con un sistema de cálculo asíncrono para procesos largos, control de progreso detallado y una interfaz optimizada para la lectura de grandes números.
+El proyecto está construido en un solo archivo `index.html` con una interfaz nativa en CSS y Vanilla JavaScript. Implementa tres enfoques matemáticos y computacionales avanzados, incluyendo cálculo asíncrono para evitar el bloqueo del navegador y soporte de alta precisión.
 
 ---
 
 ## 🚀 Características
 
 *   **Tres métodos de cálculo:** Explícito (Riemann), Combinatorio (Lucy_Hedgehog) y Fusión.
-*   **Cero dependencias:** Todo el diseño y la lógica están hechos con CSS y JavaScript nativos.
-*   **Cálculo asíncrono:** El algoritmo combinatorio cede el control al navegador para evitar que la página se congele, permitiendo cancelar la operación en cualquier momento.
-*   **Estadísticas en tiempo real:** Muestra el porcentaje de progreso, el rango actual de primos procesados, tiempo transcurrido, tiempo restante estimado (con margen de error) y fechas exactas de inicio y fin estimado.
-*   **Formateo de números personalizable:** Permite agrupar los números visualmente de a 3 dígitos (miles) o de a 6 dígitos (millones/millares de millones) mediante un *checkbox*.
-*   **Actualización en vivo:** El número original se muestra formateado en su propia fila y se actualiza automáticamente mientras se escribe, sin necesidad de presionar "Calcular".
-*   **Persistencia:** El valor de entrada, el estado de los *checkboxes* y la preferencia de agrupación se guardan en el `localStorage`.
-*   **Formato localizado:** Tiempos adaptados al español (coma decimal, escalado de ms a días) y fechas con formato `DD/MM/YYYY HH:MM:SS`.
-*   **Interfaz compacta:** Diseño en 4 filas para facilitar la lectura.
+*   **Alta precisión (BigFloat):** La Fórmula Explícita utiliza `decimal.js` para garantizar hasta 50 cifras de precisión, mostrando los resultados con 4 decimales.
+*   **Diseño en 4 filas:** Interfaz optimizada para facilitar la lectura, con el número original en la primera fila y los tres métodos a continuación.
+*   **Actualización en vivo:** El número original se formatea y actualiza automáticamente mientras se escribe.
+*   **Agrupación personalizable:** Un *checkbox* permite agrupar visualmente los números en bloques de 3 dígitos (miles) o de 6 dígitos (millones/millares de millones).
+*   **Cálculo asíncrono:** El algoritmo combinatorio cede el control al navegador, permitiendo ver el progreso en tiempo real y **cancelar** la operación en cualquier momento.
+*   **Estadísticas detalladas:** Muestra porcentaje de progreso, rango de primos actual, tiempo transcurrido, tiempo restante (mínimo y máximo) y fechas exactas de inicio y fin estimado (formato `DD/MM/YYYY HH:MM:SS`).
+*   **Persistencia:** El valor de `x`, el estado de los *checkboxes* y la preferencia de agrupación se guardan en el `localStorage`.
+*   **Cero dependencias de UI:** No utiliza frameworks CSS ni librerías de interfaz externas.
 
 ### Los Métodos
 
 #### 1. Fórmula Explícita de Riemann (Analítico)
 Utiliza la **Función R(x)** de Riemann, calculada mediante la Serie de Gram, y le suma las correcciones de los primeros 10 **ceros no triviales de la función Zeta de Riemann**.
-*   **Precisión:** Altísima aproximación (error < 0.04%).
-*   **Nota técnica:** Limitado por la precisión de punto flotante de 64 bits (Float64) de JavaScript. Devuelve un decimal aproximado, no el entero exacto.
+*   **Precisión:** Altísima aproximación asintótica (error < 0.04%).
+*   **Nota técnica:** Al usar `decimal.js`, soporta números de entrada de hasta 50 dígitos sin perder precisión, aunque el resultado final sea un decimal aproximado, no un entero exacto.
 
 #### 2. Algoritmo Combinatorio (Exacto)
 Implementa el algoritmo **Lucy_Hedgehog** (una variante optimizada del algoritmo de Meissel-Lehmer). En lugar de buscar primos, cuenta las actualizaciones en un mapa dinámico de divisores. Al ser asíncrono, reporta su progreso basándose en el divisor `p` actual frente al límite `r`.
 *   **Precisión:** **Exacta**.
 *   **Complejidad:** $\mathcal{O}(x^{3/4})$.
+*   **Límite:** Debido al uso de memoria RAM para almacenar los mapas, está limitado a valores de hasta $10^{15}$.
 
 #### 3. Método de Fusión (Híbrido)
-Combina la velocidad de la Fórmula Explícita con la certeza del Método Combinatorio. Usa Riemann para estimar y el Combinatorio para validar y obtener el entero exacto.
+Combina la velocidad de la Fórmula Explícita con la certeza del Método Combinatorio. Usa Riemann para estimar el valor y el Combinatorio para validar y obtener el entero exacto.
 
 ---
 
@@ -49,9 +50,9 @@ No necesitas instalar nada. Es un archivo HTML estático.
     git clone https://github.com/xelirse/iprimos_html.git
     ```
 2. Abre el archivo `index.html` en cualquier navegador moderno (Chrome, Firefox, Edge, Safari).
-3. Introduce un número (por ejemplo, `20931457`), selecciona los métodos y presiona **Calcular**. Si el cálculo es largo, puedes presionar **Cancelar**.
+3. Introduce un número (por ejemplo, `20931457`), selecciona los métodos deseados y presiona **Calcular**. Si el cálculo es largo, puedes presionar **Cancelar**.
 
-*(También puedes desplegarlo usando GitHub Pages desde la configuración del repositorio).*
+*(También puedes desplegarlo fácilmente usando GitHub Pages desde la configuración del repositorio).*
 
 ---
 
@@ -66,7 +67,7 @@ $$
 
 Donde:
 *   $R(x)$ es el término principal calculado con la serie de Gram.
-*   $\rho$ son los ceros no triviales de la función Zeta ($\frac{1}{2} + i\gamma$). En el código, se usan los primeros 10 valores de $\gamma$ (ej. 14.134725, 21.022039...).
+*   $\rho$ son los ceros no triviales de la función Zeta ($\frac{1}{2} + i\gamma$). En el código, se usan los primeros 10 valores de $\gamma$.
 
 ### El Algoritmo Combinatorio
 El método `primeCountCombinatorialAsync(n)` utiliza una estructura de datos basada en el algoritmo de *Lucy_Hedgehog*, que calcula iterativamente los valores de la función de conteo de primos para los cocientes $\lfloor n/i \rfloor$, logrando el valor exacto sin almacenar un solo número primo.
@@ -77,11 +78,11 @@ El método `primeCountCombinatorialAsync(n)` utiliza una estructura de datos bas
 
 | Método | Exactitud | Velocidad | Límite Práctico |
 | :--- | :--- | :--- | :--- |
-| **Explícito** | Aproximada (Float64) | Inmediata | Precisión decimal limitada |
-| **Combinatorio** | **100% Exacta** | Rápida | $10^{13}$ (limitado por memoria RAM) |
+| **Explícito** | Aproximada (50 cifras) | Inmediata | Depende de la longitud de la entrada |
+| **Combinatorio** | **100% Exacta** | Rápida | $10^{15}$ (limitado por memoria RAM) |
 | **Fusión** | **100% Exacta** | Rápida | Usa Combinatorio + validación |
 
-> **⚠️ Advertencia de Precisión:** Si intentas calcular un número mayor a $10^{15}$, el método explícito fallará debido a la pérdida de precisión de coma flotante de JavaScript. El método combinatorio seguirá funcionando pero requerirá más tiempo y memoria.
+> **⚠️ Advertencia:** Si intentas calcular un número mayor a $10^{15}$, el método combinatorio fallará o colapsará el navegador por falta de memoria. La aplicación mostrará un aviso y solo calculará la Fórmula Explícita.
 
 ---
 
@@ -90,6 +91,7 @@ El método `primeCountCombinatorialAsync(n)` utiliza una estructura de datos bas
 *   **HTML5** (Semántico)
 *   **Vanilla JavaScript** (Sin frameworks, matemáticas puras y asincronía)
 *   **CSS3 Nativo** (Variables CSS, Flexbox, Grid)
+*   **Decimal.js** (Librería externa vía CDN exclusivamente para precisión de 50 cifras en el método Explícito)
 *   **Web Storage API** (`localStorage` para preferencias y estado)
 *   **Performance API** (`performance.now()` para el control preciso del tiempo)
 
@@ -97,7 +99,7 @@ El método `primeCountCombinatorialAsync(n)` utiliza una estructura de datos bas
 
 ## 🤝 Contribuciones
 
-Las contribuciones son bienvenidas. Si deseas mejorar la precisión de la Fórmula Explícita usando librerías de precisión arbitraria (como `BigInt` o `decimal.js`), o si deseas añadir más ceros de Zeta precalculados, ¡siéntete libre de hacer un Pull Request!
+Las contribuciones son bienvenidas. Si deseas optimizar el uso de memoria del método combinatorio para superar el límite de $10^{15}$, o si deseas añadir más ceros de Zeta precalculados, ¡siéntete libre de hacer un Pull Request!
 
 ## 📄 Licencia
 
