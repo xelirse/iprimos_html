@@ -32,7 +32,11 @@ static const SDL_Color C_ROW_ORIGINAL  = {46, 16, 101, 255};
 static const SDL_Color C_WHITE         = {255, 255, 255, 255};
 static const SDL_Color C_BTN_DISABLED  = {75, 85, 99, 255};
 static const SDL_Color C_DETAIL_BG     = {17, 24, 39, 255};
-static const SDL_Color C_SEL_BG        = {59, 130, 246, 128}; // Azul translúcido para selección
+static const SDL_Color C_SEL_BG        = {59, 130, 246, 128};
+
+/* ================= OPCIONES DE RAM ================= */
+static const int RAM_OPTIONS[] = {2, 4, 8, 16, 32, 64, 128, 256, 512};
+static const int N_RAM_OPTIONS = 9;
 
 /* ================= FUENTES ================= */
 static TTF_Font *F_TITLE, *F_H2, *F_SUB, *F_BODY, *F_MONO, *F_MONO_SM, *F_MONO_LG;
@@ -60,7 +64,7 @@ static const char* ZEROS_STR[] = {
 };
 static const int N_ZEROS = 10;
 
-/* ================= ESTADO DE ENTRADA DE TEXTO ================= */
+/* ================= ESTADO ================= */
 typedef struct {
     char text[128];
     int cursor;
@@ -80,6 +84,8 @@ typedef struct {
 typedef struct {
     TextInput inp;
     ContextMenu menu;
+    bool ram_menu_open;
+    int ram_selected; // Índice en RAM_OPTIONS
     bool chk_exp, chk_comb, chk_fusion, chk_grouping;
     char res_exp[1024];
     double time_exp, time_comb, time_fusion;
@@ -110,6 +116,7 @@ static double now_ms() { return (double)SDL_GetPerformanceCounter() * 1000.0 / p
 /* ================= HITBOXES ================= */
 typedef struct {
     SDL_Rect input;
+    SDL_Rect ram;
     SDL_Rect chk_exp, chk_comb, chk_fusion, chk_grouping;
     SDL_Rect btn_calc, btn_cancel;
 } Layout;
@@ -182,30 +189,18 @@ static void format_number(const char* raw, int group_size, char* out, size_t out
 }
 
 static void format_duration(double ms, char* out, size_t out_size) {
-    if (ms < 1000) { 
-        snprintf(out, out_size, "%6.1f ms", ms); 
-        return; 
-    }
+    if (ms < 1000) { snprintf(out, out_size, "%6.1f ms", ms); return; }
     double sec = ms / 1000.0;
-    if (sec < 60) { 
-        snprintf(out, out_size, "%4.1f s", sec); 
-        return; 
-    }
+    if (sec < 60) { snprintf(out, out_size, "%4.1f s", sec); return; }
     
     int ts = (int)sec;
     int m = ts / 60;
     int s = ts % 60;
-    if (m < 60) { 
-        snprintf(out, out_size, "%2dm %2ds", m, s); 
-        return; 
-    }
+    if (m < 60) { snprintf(out, out_size, "%2dm %2ds", m, s); return; }
     
     int h = m / 60;
     m %= 60;
-    if (h < 24) { 
-        snprintf(out, out_size, "%2dh %2dm", h, m); 
-        return; 
-    }
+    if (h < 24) { snprintf(out, out_size, "%2dh %2dm", h, m); return; }
     
     int d = h / 24;
     h %= 24;
@@ -223,7 +218,7 @@ static void format_datetime(uint64_t wms, char* out, size_t out_size) {
 
 /* ================= MPFR: FÓRMULA EXPLÍCITA ================= */
 static int explicit_formula(const char* x_str, char* out, size_t out_size) {
-    mpfr_prec_t prec = 200;
+    mpfr_prec_t prec = 256; // Más precisión para números de 47 dígitos
     mpfr_t x,R,lnx,sqrtx,corr,term,tmp,z,gamma,denom;
     mpfr_init2(x,prec); mpfr_init2(R,prec); mpfr_init2(lnx,prec);
     mpfr_init2(sqrtx,prec); mpfr_init2(corr,prec); mpfr_init2(term,prec);
@@ -273,7 +268,7 @@ cleanup:
     return 0;
 }
 
-/* ================= COMBINATORIO (Lucy_Hedgehog) ================= */
+/* ================= COMBINATORIO ================= */
 static int comb_worker(void* data) {
     uint64_t n = *(uint64_t*)data;
     g_worker_start_ms = (uint64_t)now_ms();
@@ -325,9 +320,7 @@ static int comb_worker(void* data) {
                 }
             }
         }
-        
-        // ACTUALIZACIÓN INMEDIATA DEL PROGRESO (Soluciona el estancamiento en 0)
-        g_prog_cur = p; 
+        g_prog_cur = p;
     }
 
     if (!g_worker_cancelled) g_comb_result = (n <= r) ? small[n] : large[1];
@@ -355,6 +348,7 @@ static void save_config() {
     fprintf(f, "comb=%d\n", app.chk_comb);
     fprintf(f, "fusion=%d\n", app.chk_fusion);
     fprintf(f, "grouping=%d\n", app.chk_grouping);
+    fprintf(f, "ram_idx=%d\n", app.ram_selected);
     fclose(f);
 }
 
@@ -362,6 +356,7 @@ static void load_config() {
     strcpy(app.inp.text, "84610182677");
     app.chk_exp = app.chk_comb = app.chk_fusion = true;
     app.chk_grouping = false;
+    app.ram_selected = 2; // 8 GB por defecto
     char path[512]; config_path(path, sizeof(path));
     FILE* f = fopen(path, "r");
     if (f) {
@@ -373,6 +368,7 @@ static void load_config() {
             if (sscanf(line, "comb=%d", &v) == 1) { app.chk_comb = v; continue; }
             if (sscanf(line, "fusion=%d", &v) == 1) { app.chk_fusion = v; continue; }
             if (sscanf(line, "grouping=%d", &v) == 1) { app.chk_grouping = v; continue; }
+            if (sscanf(line, "ram_idx=%d", &v) == 1) { app.ram_selected = v; continue; }
         }
         fclose(f);
     }
@@ -428,29 +424,31 @@ static void compute_layout(int win_w) {
     int content_x = margin;
     int content_w = win_w - 2*margin;
 
-    L.input = (SDL_Rect){ content_x + 10, 88, 260, 30 };
+    // Input más ancho para soportar 47 dígitos visualmente
+    L.input = (SDL_Rect){ content_x + 10, 88, 480, 30 };
+    
+    // Dropdown de RAM
+    L.ram = (SDL_Rect){ content_x + 500, 88, 140, 30 };
 
-    L.chk_exp      = (SDL_Rect){ content_x + 300, 100, 95,  20 };
-    L.chk_comb     = (SDL_Rect){ content_x + 405, 100, 120, 20 };
-    L.chk_fusion   = (SDL_Rect){ content_x + 535, 100, 80,  20 };
-    L.chk_grouping = (SDL_Rect){ content_x + 625, 100, 145, 20 };
+    // Checkboxes (debajo del input)
+    L.chk_exp      = (SDL_Rect){ content_x + 10, 132, 95,  20 };
+    L.chk_comb     = (SDL_Rect){ content_x + 115, 132, 120, 20 };
+    L.chk_fusion   = (SDL_Rect){ content_x + 245, 132, 80,  20 };
+    L.chk_grouping = (SDL_Rect){ content_x + 335, 132, 145, 20 };
 
     L.btn_calc   = (SDL_Rect){ content_x + content_w - 160, 88, 160, 30 };
     L.btn_cancel = L.btn_calc;
 }
 
-/* ================= LÓGICA DE TEXTO (EDITOR) ================= */
+/* ================= LÓGICA DE TEXTO ================= */
 static void update_scroll(TextInput* inp, TTF_Font* font, int max_w) {
     if (!inp->text[0]) { inp->scroll_offset = 0; return; }
-    
     int cw = text_width(font, "0"); 
     if (cw == 0) cw = 10;
 
     while (inp->scroll_offset > 0 && (inp->cursor - inp->scroll_offset) * cw < 2) {
         inp->scroll_offset--;
     }
-    
-    int visible_chars = max_w / cw;
     while (inp->scroll_offset < inp->cursor && (inp->cursor - inp->scroll_offset) * cw > max_w - 15) {
         inp->scroll_offset++;
     }
@@ -460,22 +458,26 @@ static void delete_selection(TextInput* inp) {
     if (!inp->has_sel) return;
     int start = inp->sel_start < inp->sel_end ? inp->sel_start : inp->sel_end;
     int end   = inp->sel_start < inp->sel_end ? inp->sel_end : inp->sel_start;
-    
     memmove(&inp->text[start], &inp->text[end], strlen(inp->text + end) + 1);
     inp->cursor = start;
     inp->has_sel = false;
     save_config();
 }
 
-static void insert_text(TextInput* inp, const char* txt) {
+static void insert_text(TextInput* inp, const char* txt, int max_len) {
     if (inp->has_sel) delete_selection(inp);
-    
     int len = strlen(inp->text);
     int slen = strlen(txt);
-    if (len + slen >= sizeof(inp->text) - 1) return;
+    if (len + slen > max_len) {
+        slen = max_len - len;
+        if (slen <= 0) return;
+    }
+    char tmp[256];
+    strncpy(tmp, txt, slen);
+    tmp[slen] = 0;
 
     memmove(&inp->text[inp->cursor + slen], &inp->text[inp->cursor], len - inp->cursor + 1);
-    memcpy(&inp->text[inp->cursor], txt, slen);
+    memcpy(&inp->text[inp->cursor], tmp, slen);
     inp->cursor += slen;
     save_config();
 }
@@ -500,13 +502,12 @@ static void paste_from_clip(TextInput* inp) {
     if (!SDL_HasClipboardText()) return;
     char* txt = SDL_GetClipboardText();
     if (txt) {
-        // Filtrar solo números
         char clean[256]; int j=0;
         for (int i=0; txt[i] && j<250; i++) {
             if (txt[i] >= '0' && txt[i] <= '9') clean[j++] = txt[i];
         }
         clean[j] = 0;
-        if (j>0) insert_text(inp, clean);
+        if (j>0) insert_text(inp, clean, 47);
         SDL_free(txt);
     }
 }
@@ -516,14 +517,13 @@ static int get_char_index(TextInput* inp, int mx, int ix, TTF_Font* font) {
     if (cw == 0) cw = 10;
     int rel_x = mx - ix - 8;
     int idx = inp->scroll_offset + (rel_x + cw/2) / cw;
-    
     int len = strlen(inp->text);
     if (idx < 0) idx = 0;
     if (idx > len) idx = len;
     return idx;
 }
 
-/* ================= DIBUJO INTERFAZ ================= */
+/* ================= DIBUJO ================= */
 static void draw_input(SDL_Renderer* r) {
     SDL_Rect rc = L.input;
     fill_rect(r, rc, app.input_focused ? C_PURPLE : C_BORDER);
@@ -532,17 +532,13 @@ static void draw_input(SDL_Renderer* r) {
 
     int cw = text_width(F_MONO, "0");
     if (cw == 0) cw = 10;
-
     update_scroll(&app.inp, F_MONO, rc.w - 16);
 
     int tx = rc.x + 8;
     int ty = rc.y + (rc.h - 16)/2;
 
-    SDL_Rect old_clip;
-    SDL_RenderGetClipRect(r, &old_clip);
     SDL_RenderSetClipRect(r, &inin);
 
-    // Dibujar selección
     if (app.inp.has_sel) {
         int start = app.inp.sel_start < app.inp.sel_end ? app.inp.sel_start : app.inp.sel_end;
         int end   = app.inp.sel_start < app.inp.sel_end ? app.inp.sel_end : app.inp.sel_start;
@@ -553,41 +549,69 @@ static void draw_input(SDL_Renderer* r) {
         if (x1 < x2) fill_rect(r, (SDL_Rect){x1, ty, x2-x1, 18}, C_SEL_BG);
     }
 
-    // Dibujar texto
     char buf[256];
     strncpy(buf, app.inp.text, sizeof(buf)-1); buf[sizeof(buf)-1]=0;
     int scx = tx + (0 - app.inp.scroll_offset) * cw;
     draw_text(r, F_MONO, buf, scx, ty, C_WHITE, 0);
 
-    // Cursor
     if (app.input_focused && ((int)(now_ms()/500) & 1)) {
         int cx = tx + (app.inp.cursor - app.inp.scroll_offset) * cw;
         fill_rect(r, (SDL_Rect){cx, ty, 2, 18}, C_WHITE);
     }
-
     SDL_RenderSetClipRect(r, NULL);
 }
 
 static void draw_context_menu(SDL_Renderer* r) {
     if (!app.menu.visible) return;
-    
     const char* items[] = {"Cortar", "Copiar", "Pegar", "Seleccionar todo"};
-    int n_items = 4;
-    int item_h = 24;
-    int menu_w = 140;
-    int menu_h = n_items * item_h;
+    int item_h = 24, menu_w = 140;
+    int menu_h = 4 * item_h;
 
     SDL_Rect bg = {app.menu.x, app.menu.y, menu_w, menu_h};
     fill_rect(r, bg, C_BORDER);
     SDL_Rect in = {bg.x+1, bg.y+1, bg.w-2, bg.h-2};
     fill_rect(r, in, C_BG_CARD);
 
-    for (int i=0; i<n_items; i++) {
+    for (int i=0; i<4; i++) {
         SDL_Rect item_rc = {app.menu.x+1, app.menu.y + 1 + i*item_h, menu_w-2, item_h};
-        if (app.menu.hover == i) {
-            fill_rect(r, item_rc, C_PURPLE_BG);
-        }
+        if (app.menu.hover == i) fill_rect(r, item_rc, C_PURPLE_BG);
         draw_text(r, F_BODY, items[i], item_rc.x + 10, item_rc.y + 5, C_TEXT_MAIN, 0);
+    }
+}
+
+static void draw_ram_dropdown(SDL_Renderer* r) {
+    SDL_Rect rc = L.ram;
+    fill_rect(r, rc, C_BORDER);
+    SDL_Rect in = {rc.x+1, rc.y+1, rc.w-2, rc.h-2};
+    fill_rect(r, in, C_BG_INPUT);
+
+    char text[32];
+    snprintf(text, sizeof(text), "%d GB", RAM_OPTIONS[app.ram_selected]);
+    draw_text(r, F_BODY, text, rc.x + 12, rc.y + 7, C_TEXT_MAIN, 0);
+    draw_text(r, F_BODY, "v", rc.x + rc.w - 20, rc.y + 7, C_TEXT_MUTED, 0);
+
+    if (app.ram_menu_open) {
+        int item_h = 28;
+        SDL_Rect menu = {rc.x, rc.y + rc.h, rc.w, N_RAM_OPTIONS * item_h};
+        
+        fill_rect(r, menu, C_BORDER);
+        SDL_Rect min = {menu.x+1, menu.y+1, menu.w-2, menu.h-2};
+        fill_rect(r, min, C_BG_CARD);
+
+        int mx, my;
+        SDL_GetMouseState(&mx, &my);
+
+        for (int i = 0; i < N_RAM_OPTIONS; i++) {
+            SDL_Rect item = {rc.x + 1, rc.y + rc.h + 1 + i*item_h, rc.w - 2, item_h};
+            bool hover = (mx >= item.x && mx <= item.x + item.w && my >= item.y && my <= item.y + item.h);
+            
+            if (hover) fill_rect(r, item, C_PURPLE_BG);
+            else if (i == app.ram_selected) fill_rect(r, item, C_BG_BODY);
+
+            char opt_text[32];
+            snprintf(opt_text, sizeof(opt_text), "%d GB", RAM_OPTIONS[i]);
+            draw_text(r, F_BODY, opt_text, item.x + 12, item.y + 6, C_TEXT_MAIN, 0);
+        }
     }
 }
 
@@ -599,21 +623,21 @@ static void draw_ui(SDL_Renderer* r, int win_w) {
     int content_x = margin;
     int content_w = win_w - 2*margin;
 
-    /* HEADER */
     draw_text(r, F_TITLE, "Pi(x) sin Criba", content_x, 8, C_PURPLE, 0);
     int tW = text_width(F_TITLE, "Pi(x) sin Criba");
     draw_text(r, F_SUB, "Explícito (50 cifras), Combinatorio y Fusión", content_x + tW + 14, 20, C_TEXT_MUTED, 0);
     fill_rect(r, (SDL_Rect){content_x, 52, content_w, 1}, C_BORDER);
 
-    /* CONTROLES SUPERIORES */
-    SDL_Rect ctl = {content_x, 60, content_w, 72};
+    // Controles superiores (ahora más altos)
+    SDL_Rect ctl = {content_x, 60, content_w, 104};
     draw_card(r, ctl, C_BORDER, C_BG_CARD);
 
-    draw_text(r, F_SUB, "Valor de x:", L.input.x, 70, C_TEXT_MUTED, 0);
-    
+    draw_text(r, F_SUB, "Valor de x (máx 47 dígitos):", L.input.x, 70, C_TEXT_MUTED, 0);
     draw_input(r);
 
-    /* Checkboxes */
+    draw_text(r, F_SUB, "Límite de RAM:", L.ram.x, 70, C_TEXT_MUTED, 0);
+    draw_ram_dropdown(r);
+
     struct { SDL_Rect* r; const char* label; bool* v; SDL_Color col; } cbs[] = {
         {&L.chk_exp,      "Explícito",       &app.chk_exp,      C_TEXT_MAIN},
         {&L.chk_comb,     "Combinatorio",    &app.chk_comb,     C_TEXT_MAIN},
@@ -631,7 +655,6 @@ static void draw_ui(SDL_Renderer* r, int win_w) {
         draw_text(r, F_BODY, cbs[i].label, bx+22, by, cbs[i].col, 0);
     }
 
-    /* Botones */
     if (!app.calculating) {
         SDL_Rect b = L.btn_calc;
         fill_rect(r, b, C_PURPLE_BG);
@@ -646,8 +669,7 @@ static void draw_ui(SDL_Renderer* r, int win_w) {
         draw_text(r, F_BODY, txt, b.x + (b.w - tw)/2, b.y + 7, C_WHITE, 0);
     }
 
-    /* BARRA DE PROGRESO */
-    int y = 140;
+    int y = 176; // Bajado por el aumento del top-control
     if (app.progress_visible) {
         SDL_Rect pg = {content_x, y, content_w, 110};
         draw_card(r, pg, C_BORDER, C_BG_CARD);
@@ -693,7 +715,6 @@ static void draw_ui(SDL_Renderer* r, int win_w) {
             {px + cw + gap, pg.y+46, cw, 20},
             {px + 2*(cw+gap), pg.y+46, cw, 20}
         };
-        // TEXTO DE PROGRESO CORREGIDO
         snprintf(bufs[0], sizeof(bufs[0]), "Procesando: %llu / %llu", (unsigned long long)cur, (unsigned long long)mx);
         snprintf(bufs[1], sizeof(bufs[1]), "Transcurrido: %s", d1);
         snprintf(bufs[2], sizeof(bufs[2]), "Restante: %s - %s", d2, d3);
@@ -718,7 +739,6 @@ static void draw_ui(SDL_Renderer* r, int win_w) {
         y += 122;
     }
 
-    /* RESULTADOS */
     struct {
         const char* title;
         const char* subtitle;
@@ -752,8 +772,8 @@ static void draw_ui(SDL_Renderer* r, int win_w) {
         snprintf(fusion_t, sizeof(fusion_t), "Tiempo: %s", d2);
     }
     if (app.last_exceeded) {
-        strcpy(comb_disp, "Límite excedido");
-        strcpy(fusion_disp, "Límite excedido");
+        strcpy(comb_disp, "Límite excedido (RAM o > uint64)");
+        strcpy(fusion_disp, "Límite excedido (RAM o > uint64)");
     }
 
     rows[0] = (typeof(rows[0])){"Número Original", "Valor de entrada (x)",
@@ -783,11 +803,11 @@ static void draw_ui(SDL_Renderer* r, int win_w) {
         y += 80;
     }
 
-    // DIBUJAR MENÚ CONTEXTUAL AL FINAL (para que quede encima)
     draw_context_menu(r);
+    draw_ram_dropdown(r); // Dibujar al final para que quede encima de todo
 }
 
-/* ================= INICIAR CÁLCULO ================= */
+/* ================= LÓGICA PRINCIPAL ================= */
 static void start_calculation() {
     if (app.inp.text[0] == 0) return;
 
@@ -803,9 +823,33 @@ static void start_calculation() {
         app.has_exp = true;
     }
 
+    // Verificar límites del Combinatorio
+    bool is_too_big_for_uint64 = false;
+    if (strlen(app.inp.text) > 20) {
+        is_too_big_for_uint64 = true;
+    } else if (strlen(app.inp.text) == 20) {
+        if (strcmp(app.inp.text, "18446744073709551615") > 0) is_too_big_for_uint64 = true;
+    }
+
+    if (is_too_big_for_uint64) {
+        app.last_exceeded = true;
+        app.has_comb = false;
+        return;
+    }
+
     errno = 0;
     unsigned long long xn = strtoull(app.inp.text, NULL, 10);
-    if (errno || xn < 2 || xn > 1000000000000000ULL) {
+    if (errno || xn < 2) {
+        app.last_exceeded = true;
+        app.has_comb = false;
+        return;
+    }
+
+    // Verificar límite de RAM
+    double r_est = sqrt((double)xn);
+    double ram_needed = r_est * 16.0; // 2 arrays * 8 bytes * r
+    double ram_limit = RAM_OPTIONS[app.ram_selected] * 1024.0 * 1024.0 * 1024.0;
+    if (ram_needed > ram_limit) {
         app.last_exceeded = true;
         app.has_comb = false;
         return;
@@ -824,7 +868,6 @@ static void start_calculation() {
     g_thread = SDL_CreateThread(comb_worker, "comb", &g_comb_n);
 }
 
-/* ================= EVENTOS ================= */
 static void menu_action(int action) {
     if (action == 0) cut_to_clip(&app.inp);
     else if (action == 1) copy_to_clip(&app.inp);
@@ -840,7 +883,6 @@ static void menu_action(int action) {
 static void handle_click(SDL_Event* e) {
     int mx = e->button.x, my = e->button.y;
 
-    // Chequear menú contextual primero
     if (app.menu.visible) {
         if (e->button.button == SDL_BUTTON_LEFT) {
             int item_h = 24;
@@ -849,12 +891,19 @@ static void handle_click(SDL_Event* e) {
                 rel_y >= 0 && rel_y < 4 * item_h) {
                 menu_action(rel_y / item_h);
                 return;
-            } else {
-                app.menu.visible = false; // Clic fuera
-            }
-        } else {
-            app.menu.visible = false;
+            } else app.menu.visible = false;
+        } else app.menu.visible = false;
+    }
+
+    if (app.ram_menu_open) {
+        int item_h = 28;
+        int rel_y = my - (L.ram.y + L.ram.h);
+        if (mx >= L.ram.x && mx <= L.ram.x + L.ram.w && rel_y >= 0 && rel_y < N_RAM_OPTIONS * item_h) {
+            app.ram_selected = rel_y / item_h;
+            save_config();
         }
+        app.ram_menu_open = false;
+        return;
     }
 
     if (e->button.button == SDL_BUTTON_RIGHT) {
@@ -870,14 +919,16 @@ static void handle_click(SDL_Event* e) {
     }
 
     if (e->button.button == SDL_BUTTON_LEFT) {
-        if (mx>=L.input.x && mx<L.input.x+L.input.w &&
-            my>=L.input.y && my<L.input.y+L.input.h) {
-            
+        // Dropdown de RAM
+        if (mx>=L.ram.x && mx<L.ram.x+L.ram.w && my>=L.ram.y && my<L.ram.y+L.ram.h) {
+            app.ram_menu_open = !app.ram_menu_open;
+            return;
+        }
+
+        if (mx>=L.input.x && mx<L.input.x+L.input.w && my>=L.input.y && my<L.input.y+L.input.h) {
             app.input_focused = true;
             SDL_StartTextInput();
-            
             int idx = get_char_index(&app.inp, mx, L.input.x, F_MONO);
-            
             if (!(SDL_GetModState() & KMOD_SHIFT)) {
                 app.inp.cursor = idx;
                 app.inp.sel_start = idx;
@@ -895,13 +946,11 @@ static void handle_click(SDL_Event* e) {
             app.inp.has_sel = false;
         }
 
-        // Chequear checkboxes
         if (mx>=L.chk_exp.x && mx<L.chk_exp.x+L.chk_exp.w && my>=L.chk_exp.y && my<L.chk_exp.y+L.chk_exp.h) app.chk_exp = !app.chk_exp;
         else if (mx>=L.chk_comb.x && mx<L.chk_comb.x+L.chk_comb.w && my>=L.chk_comb.y && my<L.chk_comb.y+L.chk_comb.h) app.chk_comb = !app.chk_comb;
         else if (mx>=L.chk_fusion.x && mx<L.chk_fusion.x+L.chk_fusion.w && my>=L.chk_fusion.y && my<L.chk_fusion.y+L.chk_fusion.h) app.chk_fusion = !app.chk_fusion;
         else if (mx>=L.chk_grouping.x && mx<L.chk_grouping.x+L.chk_grouping.w && my>=L.chk_grouping.y && my<L.chk_grouping.y+L.chk_grouping.h) app.chk_grouping = !app.chk_grouping;
 
-        // Chequear botones
         else if (!app.calculating && mx>=L.btn_calc.x && mx<L.btn_calc.x+L.btn_calc.w && my>=L.btn_calc.y && my<L.btn_calc.y+L.btn_calc.h) start_calculation();
         else if (app.calculating && !g_worker_done && mx>=L.btn_cancel.x && mx<L.btn_cancel.x+L.btn_cancel.w && my>=L.btn_cancel.y && my<L.btn_cancel.y+L.btn_cancel.h) g_cancel = 1;
 
@@ -912,40 +961,27 @@ static void handle_click(SDL_Event* e) {
 static void handle_event(SDL_Event* e, bool* quit) {
     switch (e->type) {
     case SDL_QUIT: *quit = true; break;
-    
-    case SDL_MOUSEBUTTONDOWN:
-        handle_click(e);
-        break;
-
+    case SDL_MOUSEBUTTONDOWN: handle_click(e); break;
     case SDL_MOUSEBUTTONUP:
-        if (e->button.button == SDL_BUTTON_LEFT) {
-            app.inp.dragging = false;
-        }
+        if (e->button.button == SDL_BUTTON_LEFT) app.inp.dragging = false;
         break;
-
     case SDL_MOUSEMOTION:
         if (app.menu.visible) {
-            int mx = e->motion.x, my = e->motion.y;
             int item_h = 24;
-            int rel_y = my - app.menu.y - 1;
-            if (mx >= app.menu.x && mx <= app.menu.x + 140 && rel_y >= 0 && rel_y < 4 * item_h) {
+            int rel_y = e->motion.y - app.menu.y - 1;
+            if (e->motion.x >= app.menu.x && e->motion.x <= app.menu.x + 140 && rel_y >= 0 && rel_y < 4 * item_h)
                 app.menu.hover = rel_y / item_h;
-            } else {
-                app.menu.hover = -1;
-            }
+            else app.menu.hover = -1;
         }
         if (app.inp.dragging) {
             int idx = get_char_index(&app.inp, e->motion.x, L.input.x, F_MONO);
             if (idx != app.inp.cursor) {
                 app.inp.cursor = idx;
                 app.inp.sel_end = idx;
-                if (app.inp.sel_end != app.inp.sel_start) {
-                    app.inp.has_sel = true;
-                }
+                if (app.inp.sel_end != app.inp.sel_start) app.inp.has_sel = true;
             }
         }
         break;
-
     case SDL_TEXTINPUT:
         if (app.input_focused) {
             char clean[128]; int j=0;
@@ -953,17 +989,15 @@ static void handle_event(SDL_Event* e, bool* quit) {
                 if (*p>='0' && *p<='9') clean[j++] = *p;
             }
             clean[j] = 0;
-            if (j > 0) insert_text(&app.inp, clean);
+            if (j > 0) insert_text(&app.inp, clean, 47);
         }
         break;
-
     case SDL_KEYDOWN:
         if (app.input_focused) {
             SDL_Keymod mod = SDL_GetModState();
             bool shift = (mod & KMOD_SHIFT);
             bool ctrl  = (mod & KMOD_CTRL);
             int len = strlen(app.inp.text);
-            int old_cursor = app.inp.cursor;
 
             if (ctrl) {
                 if (e->key.keysym.sym == SDLK_a) {
@@ -971,15 +1005,10 @@ static void handle_event(SDL_Event* e, bool* quit) {
                     app.inp.sel_end = len;
                     app.inp.has_sel = true;
                     app.inp.cursor = len;
-                } else if (e->key.keysym.sym == SDLK_c) {
-                    copy_to_clip(&app.inp);
-                } else if (e->key.keysym.sym == SDLK_v) {
-                    paste_from_clip(&app.inp);
-                } else if (e->key.keysym.sym == SDLK_x) {
-                    cut_to_clip(&app.inp);
-                } else if (e->key.keysym.sym == SDLK_RETURN) {
-                    start_calculation();
-                }
+                } else if (e->key.keysym.sym == SDLK_c) copy_to_clip(&app.inp);
+                else if (e->key.keysym.sym == SDLK_v) paste_from_clip(&app.inp);
+                else if (e->key.keysym.sym == SDLK_x) cut_to_clip(&app.inp);
+                else if (e->key.keysym.sym == SDLK_RETURN) start_calculation();
             } else {
                 if (e->key.keysym.sym == SDLK_BACKSPACE) {
                     if (app.inp.has_sel) delete_selection(&app.inp);
@@ -1000,13 +1029,8 @@ static void handle_event(SDL_Event* e, bool* quit) {
                         app.inp.has_sel = false;
                     } else {
                         if (app.inp.cursor > 0) app.inp.cursor--;
-                        if (shift) {
-                            app.inp.sel_end = app.inp.cursor;
-                            app.inp.has_sel = (app.inp.sel_end != app.inp.sel_start);
-                        } else {
-                            app.inp.sel_start = app.inp.cursor;
-                            app.inp.has_sel = false;
-                        }
+                        if (shift) { app.inp.sel_end = app.inp.cursor; app.inp.has_sel = (app.inp.sel_end != app.inp.sel_start); }
+                        else { app.inp.sel_start = app.inp.cursor; app.inp.has_sel = false; }
                     }
                 } else if (e->key.keysym.sym == SDLK_RIGHT) {
                     if (!shift && app.inp.has_sel) {
@@ -1014,13 +1038,8 @@ static void handle_event(SDL_Event* e, bool* quit) {
                         app.inp.has_sel = false;
                     } else {
                         if (app.inp.cursor < len) app.inp.cursor++;
-                        if (shift) {
-                            app.inp.sel_end = app.inp.cursor;
-                            app.inp.has_sel = (app.inp.sel_end != app.inp.sel_start);
-                        } else {
-                            app.inp.sel_start = app.inp.cursor;
-                            app.inp.has_sel = false;
-                        }
+                        if (shift) { app.inp.sel_end = app.inp.cursor; app.inp.has_sel = (app.inp.sel_end != app.inp.sel_start); }
+                        else { app.inp.sel_start = app.inp.cursor; app.inp.has_sel = false; }
                     }
                 } else if (e->key.keysym.sym == SDLK_HOME) {
                     app.inp.cursor = 0;
@@ -1033,37 +1052,32 @@ static void handle_event(SDL_Event* e, bool* quit) {
                 } else if (e->key.keysym.sym == SDLK_ESCAPE) {
                     app.input_focused = false;
                     SDL_StopTextInput();
-                } else if (e->key.keysym.sym == SDLK_RETURN) {
-                    start_calculation();
-                }
+                } else if (e->key.keysym.sym == SDLK_RETURN) start_calculation();
             }
         }
         break;
     }
 }
 
-/* ================= MAIN ================= */
 int main(int argc, char* argv[]) {
     (void)argc; (void)argv;
-
     if (SDL_Init(SDL_INIT_VIDEO) != 0) return 1;
     if (TTF_Init() != 0) return 1;
     perf_freq = SDL_GetPerformanceFrequency();
 
-    SDL_Window* win = SDL_CreateWindow("Pi(x) sin Criba - C + SDL2", // Título en ASCII
+    SDL_Window* win = SDL_CreateWindow("Pi(x) sin Criba - C + SDL2",
         SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-        1100, 640, SDL_WINDOW_SHOWN);
+        1200, 680, SDL_WINDOW_SHOWN); // Ventana más ancha
     if (!win) return 1;
 
-    SDL_Renderer* ren = SDL_CreateRenderer(win, -1,
-        SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+    SDL_Renderer* ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
     if (!ren) ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_SOFTWARE);
     if (!ren) return 1;
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
 
     load_fonts();
     load_config();
-    compute_layout(1100);
+    compute_layout(1200);
 
     bool quit = false;
     while (!quit) {
@@ -1073,9 +1087,8 @@ int main(int argc, char* argv[]) {
         if (app.calculating && g_worker_done) {
             app.calculating = false;
             app.progress_visible = false;
-            if (g_worker_mem_error) {
-                app.last_exceeded = true;
-            } else if (!g_worker_cancelled) {
+            if (g_worker_mem_error) app.last_exceeded = true;
+            else if (!g_worker_cancelled) {
                 app.has_comb = true;
                 app.time_comb = now_ms() - (double)g_worker_start_ms;
                 app.time_fusion = app.time_comb;
@@ -1084,14 +1097,11 @@ int main(int argc, char* argv[]) {
             if (g_thread) { SDL_WaitThread(g_thread, NULL); g_thread = NULL; }
         }
 
-        draw_ui(ren, 1100);
+        draw_ui(ren, 1200);
         SDL_RenderPresent(ren);
     }
 
-    if (g_thread) {
-        g_cancel = 1;
-        SDL_WaitThread(g_thread, NULL);
-    }
+    if (g_thread) { g_cancel = 1; SDL_WaitThread(g_thread, NULL); }
     save_config();
     TTF_Quit();
     SDL_DestroyRenderer(ren);
