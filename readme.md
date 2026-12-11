@@ -40,8 +40,8 @@ Utiliza la **Función R(x)** de Riemann, calculada mediante la Serie de Gram, y 
 #### 2. Algoritmo Combinatorio (Exacto)
 Implementa el algoritmo **Lucy_Hedgehog** (una variante optimizada del algoritmo de Meissel-Lehmer). En lugar de buscar primos, cuenta las actualizaciones en un mapa dinámico de divisores. Al ser asíncrono, reporta su progreso basándose en el divisor `p` actual frente al límite `r`.
 *   **Precisión:** **Exacta**.
-*   **Complejidad:** \(\mathcal{O}(x^{3/4})\).
-*   **Límite:** Debido al uso de memoria RAM para almacenar los mapas, está limitado a valores de hasta \(10^{15}\).
+*   **Complejidad:** O(x<sup>3/4</sup>).
+*   **Límite:** Debido al uso de memoria RAM para almacenar los mapas, está limitado a valores de hasta 10<sup>15</sup>.
 
 #### 3. Método de Fusión (Híbrido)
 Combina la velocidad de la Fórmula Explícita con la certeza del Método Combinatorio. Usa Riemann para estimar el valor y el Combinatorio para validar y obtener el entero exacto.
@@ -108,16 +108,16 @@ make
 ### La Fórmula Explícita
 La fórmula utilizada para aproximar π(x) es:
 
-$$
-\pi(x) \approx R(x) - \sum_{\rho} R(x^\rho)
-$$
+```text
+π(x) ≈ R(x) - Σ R(x^ρ)
+```
 
 Donde:
-*   \(R(x)\) es el término principal calculado con la serie de Gram.
-*   \(\rho\) son los ceros no triviales de la función Zeta (\(\frac{1}{2} + i\gamma\)). En el código, se usan los primeros 10 valores de \(\gamma\).
+*   **R(x)** es el término principal calculado con la serie de Gram.
+*   **ρ** son los ceros no triviales de la función Zeta (1/2 + iγ). En el código, se usan los primeros 10 valores de γ.
 
 ### El Algoritmo Combinatorio
-El método `primeCountCombinatorialAsync(n)` (Web) y `comb_worker` (C) utilizan una estructura de datos basada en el algoritmo de *Lucy_Hedgehog*, que calcula iterativamente los valores de la función de conteo de primos para los cocientes \(\lfloor n/i \rfloor\), logrando el valor exacto sin almacenar un solo número primo.
+El método `primeCountCombinatorialAsync(n)` (Web) y `comb_worker` (C) utilizan una estructura de datos basada en el algoritmo de *Lucy_Hedgehog*, que calcula iterativamente los valores de la función de conteo de primos para los cocientes ⌊n/i⌋, logrando el valor exacto sin almacenar un solo número primo.
 
 ---
 
@@ -126,10 +126,10 @@ El método `primeCountCombinatorialAsync(n)` (Web) y `comb_worker` (C) utilizan 
 | Método | Exactitud | Velocidad | Límite Práctico |
 | :--- | :--- | :--- | :--- |
 | **Explícito** | Aproximada (50 cifras) | Inmediata | Depende de la longitud de la entrada |
-| **Combinatorio** | **100% Exacta** | Rápida | \(10^{15}\) (limitado por memoria RAM) |
+| **Combinatorio** | **100% Exacta** | Rápida | 10<sup>15</sup> (limitado por memoria RAM) |
 | **Fusión** | **100% Exacta** | Rápida | Usa Combinatorio + validación |
 
-> **⚠️ Advertencia:** Si intentas calcular un número mayor a \(10^{15}\), el método combinatorio fallará o colapsará por falta de memoria. La aplicación mostrará un aviso ("Límite excedido") y solo calculará la Fórmula Explícita.
+> **⚠️ Advertencia:** Si intentas calcular un número mayor a 10<sup>15</sup>, el método combinatorio fallará o colapsará por falta de memoria. La aplicación mostrará un aviso ("Límite excedido") y solo calculará la Fórmula Explícita.
 
 ---
 
@@ -153,7 +153,7 @@ El método `primeCountCombinatorialAsync(n)` (Web) y `comb_worker` (C) utilizan 
 
 ## 🤝 Contribuciones
 
-Las contribuciones son bienvenidas. Si deseas optimizar el uso de memoria del método combinatorio para superar el límite de \(10^{15}\), o si deseas añadir más ceros de Zeta precalculados, ¡siéntete libre de hacer un Pull Request!
+Las contribuciones son bienvenidas. Si deseas optimizar el uso de memoria del método combinatorio para superar el límite de 10<sup>15</sup>, o si deseas añadir más ceros de Zeta precalculados, ¡siéntete libre de hacer un Pull Request!
 
 ## 📄 Licencia
 
