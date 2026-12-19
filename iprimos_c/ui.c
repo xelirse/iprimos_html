@@ -35,6 +35,9 @@ static const SDL_Color C_WHITE         = {255, 255, 255, 255};
 static const SDL_Color C_BTN_DISABLED  = {75, 85, 99, 255};
 static const SDL_Color C_DETAIL_BG     = {17, 24, 39, 255};
 static const SDL_Color C_SEL_BG        = {59, 130, 246, 128};
+static const SDL_Color C_BORDEAUX        = {112, 24, 48, 255};
+static const SDL_Color C_BORDEAUX_HOVER  = {140, 32, 60, 255};
+static const SDL_Color C_BORDEAUX_BORDER = {168, 52, 82, 255};
 
 /* ================= FILA DE RESULTADO ================= */
 typedef struct {
@@ -252,6 +255,16 @@ void draw_ram_dropdown(SDL_Renderer* r) {
 }
 
 /* ================= PESTAÑA SESIONES ================= */
+static void format_autosave_interval(int minutes, char* out, size_t n) {
+    if (minutes < 60) {
+        snprintf(out, n, "%d min", minutes);
+    } else if (minutes == 60) {
+        snprintf(out, n, "1 hora");
+    } else {
+        snprintf(out, n, "%d horas", minutes / 60);
+    }
+}
+
 static void draw_sessions_tab(SDL_Renderer* r, int content_x, int content_w) {
     SDL_Rect panel = {content_x, 92, content_w, 560};
     draw_card(r, panel, C_BORDER, C_BG_CARD);
@@ -269,9 +282,27 @@ static void draw_sessions_tab(SDL_Renderer* r, int content_x, int content_w) {
     SDL_Rect sqi = {bx + 2, by + 2, 12, 12};
     fill_rect(r, sqi, app.chk_autosave ? C_PURPLE_BG : C_BG_INPUT);
     if (app.chk_autosave) draw_text(r, F_BODY, "✓", bx + 1, by - 1, C_WHITE, 0);
-    draw_text(r, F_BODY,
-              "Autoguardar progreso (cada 30 s y al cancelar)",
-              bx + 22, by, C_TEXT_MAIN, 0);
+    draw_text(r, F_BODY, "Autoguardar cada:", bx + 22, by, C_TEXT_MAIN, 0);
+
+    /* select de intervalo */
+    SDL_Rect rc = L.autosave_select;
+    fill_rect(r, rc, app.autosave_menu_open ? C_PURPLE : C_BORDER);
+    SDL_Rect in = {rc.x + 1, rc.y + 1, rc.w - 2, rc.h - 2};
+    fill_rect(r, in, C_BG_INPUT);
+
+    char lbl[32];
+    format_autosave_interval(AUTOSAVE_MINUTES[app.autosave_idx], lbl, sizeof(lbl));
+    draw_text(r, F_BODY, lbl, rc.x + 12, rc.y + 6, C_TEXT_MAIN, 0);
+    draw_text(r, F_BODY, "v", rc.x + rc.w - 20, rc.y + 6, C_TEXT_MUTED, 0);
+
+    /* botón liberar sesión */
+    SDL_Rect bf = L.btn_free_session;
+    bool hover_f = (mx >= bf.x && mx < bf.x + bf.w && my >= bf.y && my < bf.y + bf.h);
+    SDL_Color fcol = app.calculating ? C_BTN_DISABLED : (hover_f ? C_RED_HOVER : C_RED);
+    fill_rect(r, bf, fcol);
+    const char* ftxt = "Liberar sesión";
+    int ftw = text_width(F_BODY, ftxt);
+    draw_text(r, F_BODY, ftxt, bf.x + (bf.w - ftw) / 2, bf.y + 8, C_WHITE, 0);
 
     /* botón guardar ahora */
     SDL_Rect b = L.btn_save_session;
@@ -290,22 +321,62 @@ static void draw_sessions_tab(SDL_Renderer* r, int content_x, int content_w) {
                   content_x + 20, 200, C_TEXT_MUTED, 0);
     } else {
         for (int i = 0; i < app.session_count && i < MAX_SESSION_ITEMS; i++) {
-            SDL_Rect rc = L.session_items[i];
-            bool hov = (mx >= rc.x && mx < rc.x + rc.w &&
-                        my >= rc.y && my < rc.y + rc.h);
-            draw_card(r, rc, hov ? C_PURPLE : C_BORDER,
-                      hov ? C_ROW_ORIGINAL : C_BG_CARD);
+            SDL_Rect irc = L.session_items[i];
+            bool hov = (mx >= irc.x && mx < irc.x + irc.w &&
+                        my >= irc.y && my < irc.y + irc.h);
+            bool active = (app.current_session_file[0] &&
+                           strcmp(app.session_files[i], app.current_session_file) == 0);
+
+            SDL_Color bg = C_BG_CARD;
+            SDL_Color bd = C_BORDER;
+            SDL_Color title_col = C_PURPLE;
+
+            if (active) {
+                bg = hov ? C_BORDEAUX_HOVER : C_BORDEAUX;
+                bd = C_BORDEAUX_BORDER;
+                title_col = C_WHITE;
+            } else if (hov) {
+                bg = C_ROW_ORIGINAL;
+                bd = C_PURPLE;
+            }
+
+            draw_card(r, irc, bd, bg);
 
             draw_text(r, F_H2, app.session_files[i],
-                      rc.x + 14, rc.y + 8, C_PURPLE, 0);
+                      irc.x + 14, irc.y + 8, title_col, 0);
             draw_text(r, F_MONO_SM, app.session_labels[i],
-                      rc.x + 14, rc.y + 32, C_TEXT_MUTED, 0);
+                      irc.x + 14, irc.y + 32, C_TEXT_MUTED, 0);
         }
     }
 
     if (app.session_status[0]) {
         draw_text(r, F_SUB, app.session_status,
                   content_x + 20, 660, C_TEXT_MUTED, 0);
+    }
+
+    /* menú desplegable del intervalo (se dibuja al final para quedar encima) */
+    if (app.autosave_menu_open) {
+        int item_h = 26;
+        SDL_Rect menu = {rc.x, rc.y + rc.h, rc.w, N_AUTOSAVE_OPTIONS * item_h};
+        fill_rect(r, menu, C_BORDER);
+        SDL_Rect min = {menu.x + 1, menu.y + 1, menu.w - 2, menu.h - 2};
+        fill_rect(r, min, C_BG_CARD);
+
+        for (int i = 0; i < N_AUTOSAVE_OPTIONS; i++) {
+            SDL_Rect item = {rc.x + 1,
+                             rc.y + rc.h + 1 + i * item_h,
+                             rc.w - 2,
+                             item_h};
+            bool hover = (mx >= item.x && mx <= item.x + item.w &&
+                          my >= item.y && my <= item.y + item.h);
+
+            if (hover) fill_rect(r, item, C_PURPLE_BG);
+            else if (i == app.autosave_idx) fill_rect(r, item, C_BG_BODY);
+
+            char opt[32];
+            format_autosave_interval(AUTOSAVE_MINUTES[i], opt, sizeof(opt));
+            draw_text(r, F_BODY, opt, item.x + 12, item.y + 5, C_TEXT_MAIN, 0);
+        }
     }
 }
 

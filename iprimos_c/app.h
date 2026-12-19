@@ -49,10 +49,13 @@ typedef struct {
     /* Pestaña Sesiones */
     int active_tab;          /* 0 = Calculadora, 1 = Sesiones */
     bool chk_autosave;
+    int autosave_idx;        /* índice en AUTOSAVE_MINUTES */
+    bool autosave_menu_open;
     char session_status[256];
     char session_files[MAX_SESSION_ITEMS][256];
     char session_labels[MAX_SESSION_ITEMS][256];
     int session_count;
+    char current_session_file[256];
 } AppState;
 
 typedef struct {
@@ -64,6 +67,8 @@ typedef struct {
     SDL_Rect tab_calc;
     SDL_Rect tab_sessions;
     SDL_Rect chk_autosave;
+    SDL_Rect autosave_select;
+    SDL_Rect btn_free_session;
     SDL_Rect btn_save_session;
     SDL_Rect session_items[MAX_SESSION_ITEMS];
 } Layout;
@@ -73,6 +78,9 @@ extern Layout L;
 
 extern const int RAM_OPTIONS[];
 extern const int N_RAM_OPTIONS;
+
+extern const int AUTOSAVE_MINUTES[];
+extern const int N_AUTOSAVE_OPTIONS;
 
 void compute_layout(int win_w);
 

@@ -27,6 +27,7 @@ void save_config(void) {
     fprintf(f, "grouping=%d\n", app.chk_grouping ? 1 : 0);
     fprintf(f, "ram_idx=%d\n", app.ram_selected);
     fprintf(f, "autosave=%d\n", app.chk_autosave ? 1 : 0);
+    fprintf(f, "autosave_idx=%d\n", app.autosave_idx);
     fprintf(f, "tab=%d\n", app.active_tab);
     fclose(f);
 }
@@ -38,11 +39,14 @@ void load_config(void) {
     app.chk_fusion = true;
     app.chk_grouping = false;
     app.ram_selected = 2;          /* 8 GB por defecto */
-    app.chk_autosave = false;
+    app.chk_autosave = true;
+    app.autosave_idx = 0;          /* 15 minutos por defecto */
+    app.autosave_menu_open = false;
     app.active_tab = 0;
 
     app.session_status[0] = 0;
     app.session_count = 0;
+    app.current_session_file[0] = 0;
 
     char path[512];
     config_path(path, sizeof(path));
@@ -59,6 +63,7 @@ void load_config(void) {
             if (sscanf(line, "grouping=%d", &v) == 1) { app.chk_grouping = (v != 0); continue; }
             if (sscanf(line, "ram_idx=%d", &v) == 1) { app.ram_selected = v; continue; }
             if (sscanf(line, "autosave=%d", &v) == 1) { app.chk_autosave = (v != 0); continue; }
+            if (sscanf(line, "autosave_idx=%d", &v) == 1) { app.autosave_idx = v; continue; }
             if (sscanf(line, "tab=%d", &v) == 1) { app.active_tab = v; continue; }
         }
         fclose(f);
@@ -67,7 +72,14 @@ void load_config(void) {
     if (app.ram_selected < 0) app.ram_selected = 0;
     if (app.ram_selected >= N_RAM_OPTIONS) app.ram_selected = N_RAM_OPTIONS - 1;
 
+    if (app.autosave_idx < 0) app.autosave_idx = 0;
+    if (app.autosave_idx >= N_AUTOSAVE_OPTIONS) app.autosave_idx = N_AUTOSAVE_OPTIONS - 1;
+
     if (app.active_tab < 0 || app.active_tab > 1) app.active_tab = 0;
+
+    g_autosave_interval_ms =
+        (uint64_t)AUTOSAVE_MINUTES[app.autosave_idx] * 60ULL * 1000ULL;
+    g_session_autosave = app.chk_autosave ? 1 : 0;
 
     app.inp.cursor = (int)strlen(app.inp.text);
     app.inp.has_sel = false;
@@ -75,6 +87,4 @@ void load_config(void) {
     app.inp.sel_end = app.inp.cursor;
     app.inp.dragging = false;
     app.inp.scroll_offset = 0;
-
-    g_session_autosave = app.chk_autosave ? 1 : 0;
 }

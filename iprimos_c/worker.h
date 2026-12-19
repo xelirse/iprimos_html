@@ -1,4 +1,3 @@
-// worker.h
 #ifndef WORKER_H
 #define WORKER_H
 
@@ -23,6 +22,7 @@ extern volatile uint64_t g_ram_limit;
 extern volatile int      g_save_requested;
 extern volatile int      g_session_autosave;
 extern volatile uint64_t g_last_autosave_ms;
+extern volatile uint64_t g_autosave_interval_ms;
 
 extern BlockStore* g_active_small;
 extern BlockStore* g_active_large;

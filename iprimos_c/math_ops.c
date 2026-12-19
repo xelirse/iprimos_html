@@ -97,12 +97,9 @@ int explicit_formula(const char* x_str,
     }
 
     mpfr_set_ui(corr, 0, MPFR_RNDN);
-    double used_sum = 0.0;
 
     for (int i = 0; i < N_ZEROS; i++) {
         mpfr_set_str(gamma, ZEROS_STR[i], 10, MPFR_RNDN);
-        double gd = mpfr_get_d(gamma, MPFR_RNDN);
-        used_sum += 1.0 / (gd * gd + 0.25);
 
         mpfr_mul(tmp, gamma, lnx, MPFR_RNDN);
         mpfr_cos(tmp, tmp, MPFR_RNDN);
@@ -339,11 +336,17 @@ int comb_worker(void* data) {
 
         if (cp > sp) {
             uint64_t p2 = p * p;
-
             uint64_t max_i = n / p2;
             if (max_i > r) max_i = r;
 
+            bool cancelled_inner = false;
+
             for (uint64_t i = 1; i <= max_i; i++) {
+                if ((i & 0x1FFF) == 0 && g_cancel) {
+                    cancelled_inner = true;
+                    break;
+                }
+
                 uint64_t v = n / i;
                 uint64_t vp = v / p;
 
@@ -355,9 +358,25 @@ int comb_worker(void* data) {
                 bs_set(large, i, li - (s_vp - sp));
             }
 
+            if (cancelled_inner) {
+                if ((g_session_autosave || g_save_requested) && last_completed_p > 0) {
+                    session_save_current(small, large, n, r,
+                                         last_completed_p,
+                                         g_comb_partial, 0, 0);
+                    g_save_requested = 0;
+                }
+                g_worker_cancelled = 1;
+                break;
+            }
+
             if (p2 <= r) {
                 uint64_t v = r;
                 for (;;) {
+                    if ((v & 0x1FFF) == 0 && g_cancel) {
+                        cancelled_inner = true;
+                        break;
+                    }
+
                     uint64_t vp = v / p;
                     uint64_t sv = bs_get(small, v);
                     uint64_t svp = bs_get(small, vp);
@@ -366,6 +385,17 @@ int comb_worker(void* data) {
                     if (v == p2) break;
                     v--;
                 }
+            }
+
+            if (cancelled_inner) {
+                if ((g_session_autosave || g_save_requested) && last_completed_p > 0) {
+                    session_save_current(small, large, n, r,
+                                         last_completed_p,
+                                         g_comb_partial, 0, 0);
+                    g_save_requested = 0;
+                }
+                g_worker_cancelled = 1;
+                break;
             }
         }
 
@@ -379,10 +409,15 @@ int comb_worker(void* data) {
         uint64_t now_wall = (uint64_t)time(NULL) * 1000ULL;
         bool saved_this_p = false;
 
+        uint64_t interval = g_autosave_interval_ms;
+        if (interval == 0) {
+            interval = 15ULL * 60ULL * 1000ULL;
+        }
+
         bool need_save = (g_save_requested != 0) ||
                          (g_session_autosave &&
                           (g_last_autosave_ms == 0 ||
-                           now_wall - g_last_autosave_ms >= 30000ULL));
+                           now_wall - g_last_autosave_ms >= interval));
 
         if (need_save) {
             session_save_current(small, large, n, r, p,

@@ -34,19 +34,26 @@ typedef struct {
 } SessionInfo;
 
 static void write_fixed(FILE* f, const char* s, size_t n) {
+    if (n == 0) return;
     char buf[1024];
-    memset(buf, 0, sizeof(buf));
-    if (s) strncpy(buf, s, n - 1);
+    if (n > sizeof(buf)) n = sizeof(buf);
+    memset(buf, 0, n);
+    if (s) {
+        size_t len = strlen(s);
+        if (len > n - 1) len = n - 1;
+        if (len > 0) memcpy(buf, s, len);
+    }
     fwrite(buf, 1, n, f);
 }
 
 static void read_fixed(FILE* f, char* out, size_t n) {
+    if (n == 0) return;
     char buf[1024];
     if (n > sizeof(buf)) n = sizeof(buf);
     size_t r = fread(buf, 1, n, f);
     if (r < n) memset(buf + r, 0, n - r);
     buf[n - 1] = 0;
-    strncpy(out, buf, n - 1);
+    if (n > 1) memcpy(out, buf, n - 1);
     out[n - 1] = 0;
 }
 
@@ -168,10 +175,16 @@ bool session_save_current(BlockStore* small, BlockStore* large,
     const char* xname = app.inp.text[0] ? app.inp.text : "0";
     snprintf(path, sizeof(path), "sesiones/sesion_%s.bin", xname);
 
+    const char* base = strrchr(path, '/');
+    if (base) base++;
+    else base = path;
+    strncpy(app.current_session_file, base, sizeof(app.current_session_file) - 1);
+    app.current_session_file[sizeof(app.current_session_file) - 1] = 0;
+
     FILE* f = fopen(path, "wb");
     if (!f) {
         snprintf(app.session_status, sizeof(app.session_status),
-                 "Error al abrir %s", path);
+                 "Error al abrir %.180s", path);
         return false;
     }
 
@@ -184,10 +197,10 @@ bool session_save_current(BlockStore* small, BlockStore* large,
 
     if (ok) {
         snprintf(app.session_status, sizeof(app.session_status),
-                 "Guardado: %s", path);
+                 "Guardado: %.180s", path);
     } else {
         snprintf(app.session_status, sizeof(app.session_status),
-                 "Error al guardar %s", path);
+                 "Error al guardar %.180s", path);
     }
     return ok;
 }
@@ -262,7 +275,7 @@ bool session_load_file(const char* filename) {
     FILE* f = fopen(path, "rb");
     if (!f) {
         snprintf(app.session_status, sizeof(app.session_status),
-                 "No se pudo abrir %s", filename);
+                 "No se pudo abrir %.180s", filename);
         return false;
     }
 
@@ -274,6 +287,9 @@ bool session_load_file(const char* filename) {
                  "Cabecera de sesión inválida.");
         return false;
     }
+
+    strncpy(app.current_session_file, filename, sizeof(app.current_session_file) - 1);
+    app.current_session_file[sizeof(app.current_session_file) - 1] = 0;
 
     strncpy(app.inp.text, info.x_str, INPUT_BUF_SIZE - 1);
     app.inp.text[INPUT_BUF_SIZE - 1] = 0;
@@ -322,7 +338,7 @@ bool session_load_file(const char* filename) {
         fclose(f);
         save_config();
         snprintf(app.session_status, sizeof(app.session_status),
-                 "Sesión completada cargada: %s", filename);
+                 "Sesión completada cargada: %.150s", filename);
         return true;
     }
 
@@ -366,10 +382,10 @@ bool session_load_file(const char* filename) {
 
     if (g_resume_valid) {
         snprintf(app.session_status, sizeof(app.session_status),
-                 "Cargada: %s - Presione Calcular para reanudar.", filename);
+                 "Cargada: %.120s - Presione Calcular para reanudar.", filename);
     } else {
         snprintf(app.session_status, sizeof(app.session_status),
-                 "Cargada: %s (sin bloques reanudables).", filename);
+                 "Cargada: %.120s (sin bloques reanudables).", filename);
     }
     return true;
 }

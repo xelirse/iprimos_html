@@ -145,6 +145,7 @@ void handle_click(SDL_Event* e) {
     int mx = e->button.x;
     int my = e->button.y;
 
+    /* Menú contextual de texto */
     if (app.menu.visible) {
         if (e->button.button == SDL_BUTTON_LEFT) {
             int item_h = 24;
@@ -161,23 +162,29 @@ void handle_click(SDL_Event* e) {
         }
     }
 
+    /* Menú desplegable de RAM */
     if (app.ram_menu_open) {
         int item_h = 28;
         int rel_y = my - (L.ram.y + L.ram.h);
-        if (mx >= L.ram.x && mx <= L.ram.x + L.ram.w &&
+        if (e->button.button == SDL_BUTTON_LEFT &&
+            mx >= L.ram.x && mx <= L.ram.x + L.ram.w &&
             rel_y >= 0 && rel_y < N_RAM_OPTIONS * item_h) {
             app.ram_selected = rel_y / item_h;
             save_config();
+            app.ram_menu_open = false;
+            return;
+        } else {
+            app.ram_menu_open = false;
         }
-        app.ram_menu_open = false;
-        return;
     }
 
     if (e->button.button == SDL_BUTTON_LEFT) {
+        /* Pestañas */
         if (mx >= L.tab_calc.x && mx < L.tab_calc.x + L.tab_calc.w &&
             my >= L.tab_calc.y && my < L.tab_calc.y + L.tab_calc.h) {
             app.active_tab = 0;
             app.input_focused = false;
+            app.autosave_menu_open = false;
             SDL_StopTextInput();
             save_config();
             return;
@@ -187,6 +194,7 @@ void handle_click(SDL_Event* e) {
             my >= L.tab_sessions.y && my < L.tab_sessions.y + L.tab_sessions.h) {
             app.active_tab = 1;
             app.input_focused = false;
+            app.autosave_menu_open = false;
             SDL_StopTextInput();
             app.session_count = sessions_list(app.session_files,
                                               app.session_labels,
@@ -195,7 +203,9 @@ void handle_click(SDL_Event* e) {
             return;
         }
 
+        /* Pestaña Sesiones */
         if (app.active_tab == 1) {
+            /* Checkbox autosave */
             if (mx >= L.chk_autosave.x &&
                 mx < L.chk_autosave.x + L.chk_autosave.w &&
                 my >= L.chk_autosave.y &&
@@ -206,6 +216,69 @@ void handle_click(SDL_Event* e) {
                 return;
             }
 
+            /* Select de intervalo */
+            bool in_select =
+                (mx >= L.autosave_select.x &&
+                 mx < L.autosave_select.x + L.autosave_select.w &&
+                 my >= L.autosave_select.y &&
+                 my < L.autosave_select.y + L.autosave_select.h);
+
+            if (in_select) {
+                app.autosave_menu_open = !app.autosave_menu_open;
+                return;
+            }
+
+            if (app.autosave_menu_open) {
+                int item_h = 26;
+                int rel_y = my - (L.autosave_select.y + L.autosave_select.h);
+                if (mx >= L.autosave_select.x &&
+                    mx <= L.autosave_select.x + L.autosave_select.w &&
+                    rel_y >= 0 && rel_y < N_AUTOSAVE_OPTIONS * item_h) {
+                    int idx = rel_y / item_h;
+                    if (idx < 0) idx = 0;
+                    if (idx >= N_AUTOSAVE_OPTIONS) idx = N_AUTOSAVE_OPTIONS - 1;
+                    app.autosave_idx = idx;
+                    g_autosave_interval_ms =
+                        (uint64_t)AUTOSAVE_MINUTES[app.autosave_idx] * 60ULL * 1000ULL;
+                    save_config();
+                    app.autosave_menu_open = false;
+                    return;
+                }
+
+                /* Clic fuera del menú: cerrarlo y consumir el clic */
+                app.autosave_menu_open = false;
+                return;
+            }
+
+            /* Botón Liberar sesión */
+            if (mx >= L.btn_free_session.x &&
+                mx < L.btn_free_session.x + L.btn_free_session.w &&
+                my >= L.btn_free_session.y &&
+                my < L.btn_free_session.y + L.btn_free_session.h) {
+
+                if (app.calculating) {
+                    snprintf(app.session_status, sizeof(app.session_status),
+                             "Cancele el cálculo antes de liberar la sesión.");
+                    return;
+                }
+
+                if (g_resume_small) {
+                    bs_destroy(g_resume_small);
+                    g_resume_small = NULL;
+                }
+                if (g_resume_large) {
+                    bs_destroy(g_resume_large);
+                    g_resume_large = NULL;
+                }
+                g_resume_valid = 0;
+                g_resume_p = 0;
+
+                snprintf(app.session_status, sizeof(app.session_status),
+                         "Sesión liberada (RAM recuperada).");
+                return;
+            }
+
+            /* Botón Guardar sesión ahora */
             if (mx >= L.btn_save_session.x &&
                 mx < L.btn_save_session.x + L.btn_save_session.w &&
                 my >= L.btn_save_session.y &&
@@ -217,6 +290,7 @@ void handle_click(SDL_Event* e) {
                 return;
             }
 
+            /* Lista de sesiones */
             for (int i = 0; i < app.session_count && i < MAX_SESSION_ITEMS; i++) {
                 SDL_Rect rc = L.session_items[i];
                 if (mx >= rc.x && mx < rc.x + rc.w &&
@@ -229,10 +303,12 @@ void handle_click(SDL_Event* e) {
                     return;
                 }
             }
+
             return;
         }
     }
 
+    /* Clic derecho en input (solo calculadora) */
     if (e->button.button == SDL_BUTTON_RIGHT) {
         if (app.active_tab == 0 &&
             mx >= L.input.x && mx < L.input.x + L.input.w &&
@@ -246,6 +322,7 @@ void handle_click(SDL_Event* e) {
         }
     }
 
+    /* Clic izquierdo en calculadora */
     if (e->button.button == SDL_BUTTON_LEFT && app.active_tab == 0) {
         if (mx >= L.ram.x && mx < L.ram.x + L.ram.w &&
             my >= L.ram.y && my < L.ram.y + L.ram.h) {
@@ -312,7 +389,6 @@ void handle_click(SDL_Event* e) {
         save_config();
     }
 }
-
 void handle_event(SDL_Event* e, bool* quit) {
     switch (e->type) {
     case SDL_QUIT:

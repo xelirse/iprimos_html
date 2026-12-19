@@ -1,4 +1,3 @@
-// worker.c
 #include "worker.h"
 
 volatile int      g_cancel = 0;
@@ -18,6 +17,7 @@ volatile uint64_t g_ram_limit = 8ULL * 1024ULL * 1024ULL * 1024ULL;
 volatile int      g_save_requested = 0;
 volatile int      g_session_autosave = 0;
 volatile uint64_t g_last_autosave_ms = 0;
+volatile uint64_t g_autosave_interval_ms = 15ULL * 60ULL * 1000ULL;
 
 BlockStore* g_active_small = NULL;
 BlockStore* g_active_large = NULL;

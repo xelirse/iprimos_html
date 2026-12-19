@@ -6,6 +6,9 @@ Layout L;
 const int RAM_OPTIONS[] = {2, 4, 8, 16, 32, 64, 128, 256, 512};
 const int N_RAM_OPTIONS = 9;
 
+const int AUTOSAVE_MINUTES[] = {15, 30, 60, 180, 360, 720};
+const int N_AUTOSAVE_OPTIONS = 6;
+
 void compute_layout(int win_w) {
     int margin = 20;
     int content_x = margin;
@@ -25,7 +28,10 @@ void compute_layout(int win_w) {
     L.btn_calc   = (SDL_Rect){ content_x + content_w - 160, 120, 160, 30 };
     L.btn_cancel = L.btn_calc;
 
-    L.chk_autosave     = (SDL_Rect){ content_x + 20, 112, 380, 24 };
+    /* Pestaña de sesiones */
+    L.chk_autosave     = (SDL_Rect){ content_x + 20, 112, 180, 24 };
+    L.autosave_select  = (SDL_Rect){ content_x + 210, 108, 160, 28 };
+    L.btn_free_session = (SDL_Rect){ content_x + content_w - 470, 108, 210, 32 };
     L.btn_save_session = (SDL_Rect){ content_x + content_w - 240, 108, 220, 32 };
 
     for (int i = 0; i < MAX_SESSION_ITEMS; i++) {
