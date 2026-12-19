@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdio.h>
 
 typedef struct BlockStore BlockStore;
 
@@ -20,5 +21,14 @@ void     bs_set(BlockStore* bs, uint64_t idx, uint64_t val);
 
 void bs_free_small_dead(BlockStore* bs, uint64_t p);
 void bs_free_large_dead(BlockStore* bs, uint64_t n, uint64_t p);
+
+/* Getters para no exponer la definición de struct BlockStore */
+uint64_t bs_entries(const BlockStore* bs);
+uint64_t bs_num_blocks(const BlockStore* bs);
+
+/* Serialización */
+void bs_flush_all(BlockStore* bs);
+bool bs_save_blocks(BlockStore* bs, FILE* f);
+BlockStore* bs_load_blocks(FILE* f, uint64_t ram_limit);
 
 #endif

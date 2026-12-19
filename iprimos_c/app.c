@@ -11,14 +11,24 @@ void compute_layout(int win_w) {
     int content_x = margin;
     int content_w = win_w - 2 * margin;
 
-    L.input = (SDL_Rect){ content_x + 10, 88, 480, 30 };
-    L.ram   = (SDL_Rect){ content_x + 500, 88, 140, 30 };
+    L.tab_calc     = (SDL_Rect){ content_x,       58, 130, 28 };
+    L.tab_sessions = (SDL_Rect){ content_x + 132, 58, 130, 28 };
 
-    L.chk_exp      = (SDL_Rect){ content_x + 10, 132, 95,  20 };
-    L.chk_comb     = (SDL_Rect){ content_x + 115, 132, 120, 20 };
-    L.chk_fusion   = (SDL_Rect){ content_x + 245, 132, 80,  20 };
-    L.chk_grouping = (SDL_Rect){ content_x + 335, 132, 145, 20 };
+    L.input = (SDL_Rect){ content_x + 10, 120, 480, 30 };
+    L.ram   = (SDL_Rect){ content_x + 500, 120, 140, 30 };
 
-    L.btn_calc   = (SDL_Rect){ content_x + content_w - 160, 88, 160, 30 };
+    L.chk_exp      = (SDL_Rect){ content_x + 10, 164, 95,  20 };
+    L.chk_comb     = (SDL_Rect){ content_x + 115, 164, 120, 20 };
+    L.chk_fusion   = (SDL_Rect){ content_x + 245, 164, 80,  20 };
+    L.chk_grouping = (SDL_Rect){ content_x + 335, 164, 145, 20 };
+
+    L.btn_calc   = (SDL_Rect){ content_x + content_w - 160, 120, 160, 30 };
     L.btn_cancel = L.btn_calc;
+
+    L.chk_autosave     = (SDL_Rect){ content_x + 20, 112, 380, 24 };
+    L.btn_save_session = (SDL_Rect){ content_x + content_w - 240, 108, 220, 32 };
+
+    for (int i = 0; i < MAX_SESSION_ITEMS; i++) {
+        L.session_items[i] = (SDL_Rect){ content_x + 10, 196 + i * 62, content_w - 20, 54 };
+    }
 }

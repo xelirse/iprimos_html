@@ -6,6 +6,8 @@
 #include "config.h"
 #include "fonts.h"
 #include "util.h"
+#include "sessions.h"
+#include "blockstore.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,10 +15,6 @@
 #include <errno.h>
 #include <math.h>
 #include <time.h>
-
-#ifndef M_PI
-#define M_PI 3.14159265358979323846
-#endif
 
 void start_calculation(void) {
     if (app.inp.text[0] == 0) return;
@@ -35,8 +33,6 @@ void start_calculation(void) {
     app.has_exp_val = false;
     app.exp_err = 0.0;
 
-    /* La fórmula explícita se calcula si se muestra directamente o si
-       hace falta para las cotas en vivo de Combinatorio/Fusión. */
     bool need_explicit = app.chk_exp || app.chk_fusion || app.chk_comb;
     if (need_explicit) {
         double t0 = now_ms();
@@ -80,35 +76,52 @@ void start_calculation(void) {
         return;
     }
 
-    /* Con BlockStore (compresión delta+varint, caché caliente y derrame a
-       archivo temporal) el límite elegido es el tope de RAM comprimida,
-       no del tamaño sin comprimir. Rechazamos solo si el peor caso sin
-       comprimir supera ampliamente el límite (16x). */
-    double r_est = sqrt((double)xn);
-    double ram_limit = (double)RAM_OPTIONS[app.ram_selected]
-                       * 1024.0 * 1024.0 * 1024.0;
-    double ram_needed_uncompressed = r_est * 16.0;
+    if (g_resume_valid &&
+        (g_comb_n != (uint64_t)xn || !g_resume_small || !g_resume_large)) {
+        if (g_resume_small) bs_destroy(g_resume_small);
+        if (g_resume_large) bs_destroy(g_resume_large);
+        g_resume_small = NULL;
+        g_resume_large = NULL;
+        g_resume_valid = 0;
+    }
 
-    if (ram_needed_uncompressed > ram_limit * 16.0) {
-        app.last_exceeded = true;
-        app.has_comb = false;
-        return;
+    if (!g_resume_valid) {
+        double r_est = sqrt((double)xn);
+        double ram_limit = (double)RAM_OPTIONS[app.ram_selected]
+                           * 1024.0 * 1024.0 * 1024.0;
+        double ram_needed_uncompressed = r_est * 16.0;
+
+        if (ram_needed_uncompressed > ram_limit * 16.0) {
+            app.last_exceeded = true;
+            app.has_comb = false;
+            return;
+        }
+
+        g_comb_n = (uint64_t)xn;
+        g_prog_cur = 0;
+        g_prog_max = 1;
+        g_comb_partial = (uint64_t)xn - 1;
+        g_comb_result = 0;
+    } else {
+        if (g_prog_max <= 1 && g_resume_small) {
+            uint64_t ent = bs_entries(g_resume_small);
+            if (ent > 1) g_prog_max = ent - 1;
+        }
+        g_comb_result = 0;
     }
 
     g_ram_limit = (uint64_t)RAM_OPTIONS[app.ram_selected]
                   * 1024ULL * 1024ULL * 1024ULL;
 
-    g_comb_n = (uint64_t)xn;
     g_cancel = 0;
     g_worker_done = 0;
     g_worker_cancelled = 0;
     g_worker_mem_error = 0;
-    g_prog_cur = 0;
-    g_prog_max = 1;
-    g_comb_result = 0;
-    g_comb_partial = (uint64_t)xn - 1;   /* cota inicial visible ya */
     g_worker_start_ms = (uint64_t)now_ms();
     g_start_wall_ms = (uint64_t)time(NULL) * 1000ULL;
+    g_session_autosave = app.chk_autosave ? 1 : 0;
+    g_last_autosave_ms = (uint64_t)time(NULL) * 1000ULL;
+    g_save_requested = 0;
 
     app.calculating = true;
     app.progress_visible = true;
@@ -160,8 +173,69 @@ void handle_click(SDL_Event* e) {
         return;
     }
 
+    if (e->button.button == SDL_BUTTON_LEFT) {
+        if (mx >= L.tab_calc.x && mx < L.tab_calc.x + L.tab_calc.w &&
+            my >= L.tab_calc.y && my < L.tab_calc.y + L.tab_calc.h) {
+            app.active_tab = 0;
+            app.input_focused = false;
+            SDL_StopTextInput();
+            save_config();
+            return;
+        }
+
+        if (mx >= L.tab_sessions.x && mx < L.tab_sessions.x + L.tab_sessions.w &&
+            my >= L.tab_sessions.y && my < L.tab_sessions.y + L.tab_sessions.h) {
+            app.active_tab = 1;
+            app.input_focused = false;
+            SDL_StopTextInput();
+            app.session_count = sessions_list(app.session_files,
+                                              app.session_labels,
+                                              MAX_SESSION_ITEMS);
+            save_config();
+            return;
+        }
+
+        if (app.active_tab == 1) {
+            if (mx >= L.chk_autosave.x &&
+                mx < L.chk_autosave.x + L.chk_autosave.w &&
+                my >= L.chk_autosave.y &&
+                my < L.chk_autosave.y + L.chk_autosave.h) {
+                app.chk_autosave = !app.chk_autosave;
+                g_session_autosave = app.chk_autosave ? 1 : 0;
+                save_config();
+                return;
+            }
+
+            if (mx >= L.btn_save_session.x &&
+                mx < L.btn_save_session.x + L.btn_save_session.w &&
+                my >= L.btn_save_session.y &&
+                my < L.btn_save_session.y + L.btn_save_session.h) {
+                session_manual_save();
+                app.session_count = sessions_list(app.session_files,
+                                                  app.session_labels,
+                                                  MAX_SESSION_ITEMS);
+                return;
+            }
+
+            for (int i = 0; i < app.session_count && i < MAX_SESSION_ITEMS; i++) {
+                SDL_Rect rc = L.session_items[i];
+                if (mx >= rc.x && mx < rc.x + rc.w &&
+                    my >= rc.y && my < rc.y + rc.h) {
+                    if (session_load_file(app.session_files[i])) {
+                        app.session_count = sessions_list(app.session_files,
+                                                          app.session_labels,
+                                                          MAX_SESSION_ITEMS);
+                    }
+                    return;
+                }
+            }
+            return;
+        }
+    }
+
     if (e->button.button == SDL_BUTTON_RIGHT) {
-        if (mx >= L.input.x && mx < L.input.x + L.input.w &&
+        if (app.active_tab == 0 &&
+            mx >= L.input.x && mx < L.input.x + L.input.w &&
             my >= L.input.y && my < L.input.y + L.input.h) {
             app.menu.visible = true;
             app.menu.x = mx;
@@ -172,7 +246,7 @@ void handle_click(SDL_Event* e) {
         }
     }
 
-    if (e->button.button == SDL_BUTTON_LEFT) {
+    if (e->button.button == SDL_BUTTON_LEFT && app.active_tab == 0) {
         if (mx >= L.ram.x && mx < L.ram.x + L.ram.w &&
             my >= L.ram.y && my < L.ram.y + L.ram.h) {
             app.ram_menu_open = !app.ram_menu_open;

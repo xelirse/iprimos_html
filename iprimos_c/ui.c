@@ -5,6 +5,7 @@
 #include "input.h"
 #include "worker.h"
 #include "math_ops.h"
+#include "sessions.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -43,8 +44,8 @@ typedef struct {
     SDL_Color title_col;
     SDL_Color bg;
     const char* val;
-    const char* time_str;   /* línea 1 (Tiempo / Inf / etc.) */
-    const char* line2_str;  /* línea 2 (Sup / etc.) */
+    const char* time_str;
+    const char* line2_str;
     bool enabled;
 } Row;
 
@@ -53,8 +54,8 @@ typedef struct {
 #define HIST_INTERVAL_MS 250.0
 
 typedef struct {
-    double t;      /* ms desde inicio del cálculo */
-    double frac;   /* fracción de trabajo [0..1] */
+    double t;
+    double frac;
 } ProgressSample;
 
 static ProgressSample g_hist[HIST_MAX];
@@ -83,7 +84,6 @@ static void hist_push(double t, double frac) {
     g_last_sample_t = t;
 }
 
-/* Muestra más reciente con t <= target. */
 static bool hist_find_le(double target, double* out_t, double* out_frac) {
     for (int i = 1; i <= g_hist_count; i++) {
         int idx = (g_hist_head - i + HIST_MAX) % HIST_MAX;
@@ -96,12 +96,46 @@ static bool hist_find_le(double target, double* out_t, double* out_frac) {
     return false;
 }
 
-/* ================= HELPERS ================= */
+/* ================= HELPERS DE ALINEACIÓN ================= */
 static void format_double_grouped(double val, int group_size,
                                   char* out, size_t out_size) {
     char tmp[64];
     snprintf(tmp, sizeof(tmp), "%.0f", val);
     format_number(tmp, group_size, out, out_size);
+}
+
+static int first_group_len(const char* s) {
+    if (!s) return 0;
+    const char* p = s;
+    if (*p == '-') p++;
+    const char* end = p;
+    while (*end && *end != '.' && *end != ',') end++;
+    return (int)(end - p);
+}
+
+static void pad_to_first_len(const char* in, int max_first,
+                             char* out, size_t out_size) {
+    if (!in || !*in) {
+        if (out_size > 0) out[0] = 0;
+        return;
+    }
+
+    const char* p = in;
+    bool neg = (*p == '-');
+    const char* start = neg ? p + 1 : p;
+
+    const char* end = start;
+    while (*end && *end != '.' && *end != ',') end++;
+
+    int len = (int)(end - start);
+    int pad = max_first - len;
+    if (pad < 0) pad = 0;
+
+    size_t pos = 0;
+    if (neg && pos < out_size - 1) out[pos++] = '-';
+    for (int i = 0; i < pad && pos < out_size - 1; i++) out[pos++] = ' ';
+    strncpy(out + pos, start, out_size - 1 - pos);
+    out[out_size - 1] = 0;
 }
 
 /* ================= DIBUJO DE COMPONENTES ================= */
@@ -217,40 +251,62 @@ void draw_ram_dropdown(SDL_Renderer* r) {
     }
 }
 
-/* Extrae la longitud del primer grupo entero (antes del primer '.' o ',') */
-static int first_group_len(const char* s) {
-    if (!s) return 0;
-    const char* p = s;
-    if (*p == '-') p++;
-    const char* end = p;
-    while (*end && *end != '.' && *end != ',') end++;
-    return (int)(end - p);
-}
+/* ================= PESTAÑA SESIONES ================= */
+static void draw_sessions_tab(SDL_Renderer* r, int content_x, int content_w) {
+    SDL_Rect panel = {content_x, 92, content_w, 560};
+    draw_card(r, panel, C_BORDER, C_BG_CARD);
 
-/* Rellena con espacios a la izquierda para alinear el primer grupo */
-static void pad_to_first_len(const char* in, int max_first,
-                             char* out, size_t out_size) {
-    if (!in || !*in) {
-        if (out_size > 0) out[0] = 0;
-        return;
+    int mx, my;
+    SDL_GetMouseState(&mx, &my);
+
+    /* checkbox autosave */
+    SDL_Rect hb = L.chk_autosave;
+    int bx = hb.x;
+    int by = hb.y;
+
+    SDL_Rect sq = {bx, by, 16, 16};
+    fill_rect(r, sq, app.chk_autosave ? C_PURPLE_BG : C_BORDER);
+    SDL_Rect sqi = {bx + 2, by + 2, 12, 12};
+    fill_rect(r, sqi, app.chk_autosave ? C_PURPLE_BG : C_BG_INPUT);
+    if (app.chk_autosave) draw_text(r, F_BODY, "✓", bx + 1, by - 1, C_WHITE, 0);
+    draw_text(r, F_BODY,
+              "Autoguardar progreso (cada 30 s y al cancelar)",
+              bx + 22, by, C_TEXT_MAIN, 0);
+
+    /* botón guardar ahora */
+    SDL_Rect b = L.btn_save_session;
+    bool hover = (mx >= b.x && mx < b.x + b.w && my >= b.y && my < b.y + b.h);
+    fill_rect(r, b, hover ? C_PURPLE_HOVER : C_PURPLE_BG);
+    const char* txt = "Guardar sesión ahora";
+    int tw = text_width(F_BODY, txt);
+    draw_text(r, F_BODY, txt, b.x + (b.w - tw) / 2, b.y + 8, C_WHITE, 0);
+
+    draw_text(r, F_SUB,
+              "Sesiones guardadas en ./sesiones/ (clic en una para cargar):",
+              content_x + 20, 164, C_TEXT_MUTED, 0);
+
+    if (app.session_count == 0) {
+        draw_text(r, F_BODY, "No hay sesiones guardadas.",
+                  content_x + 20, 200, C_TEXT_MUTED, 0);
+    } else {
+        for (int i = 0; i < app.session_count && i < MAX_SESSION_ITEMS; i++) {
+            SDL_Rect rc = L.session_items[i];
+            bool hov = (mx >= rc.x && mx < rc.x + rc.w &&
+                        my >= rc.y && my < rc.y + rc.h);
+            draw_card(r, rc, hov ? C_PURPLE : C_BORDER,
+                      hov ? C_ROW_ORIGINAL : C_BG_CARD);
+
+            draw_text(r, F_H2, app.session_files[i],
+                      rc.x + 14, rc.y + 8, C_PURPLE, 0);
+            draw_text(r, F_MONO_SM, app.session_labels[i],
+                      rc.x + 14, rc.y + 32, C_TEXT_MUTED, 0);
+        }
     }
 
-    const char* p = in;
-    bool neg = (*p == '-');
-    const char* start = neg ? p + 1 : p;
-
-    const char* end = start;
-    while (*end && *end != '.' && *end != ',') end++;
-
-    int len = (int)(end - start);
-    int pad = max_first - len;
-    if (pad < 0) pad = 0;
-
-    size_t pos = 0;
-    if (neg && pos < out_size - 1) out[pos++] = '-';
-    for (int i = 0; i < pad && pos < out_size - 1; i++) out[pos++] = ' ';
-    strncpy(out + pos, start, out_size - 1 - pos);
-    out[out_size - 1] = 0;
+    if (app.session_status[0]) {
+        draw_text(r, F_SUB, app.session_status,
+                  content_x + 20, 660, C_TEXT_MUTED, 0);
+    }
 }
 
 /* ================= DIBUJO PRINCIPAL ================= */
@@ -269,15 +325,44 @@ void draw_ui(SDL_Renderer* r, int win_w) {
               content_x + tW + 14, 20, C_TEXT_MUTED, 0);
     fill_rect(r, (SDL_Rect){content_x, 52, content_w, 1}, C_BORDER);
 
+    /* ===== PESTAÑAS ===== */
+    bool calc_active = (app.active_tab == 0);
+    bool sess_active = (app.active_tab == 1);
+
+    SDL_Rect tc = L.tab_calc;
+    fill_rect(r, tc, calc_active ? C_PURPLE_BG : C_BG_CARD);
+    draw_text(r, F_BODY, "Calculadora", tc.x + 12, tc.y + 6,
+              calc_active ? C_WHITE : C_TEXT_MUTED, 0);
+
+    SDL_Rect ts = L.tab_sessions;
+    fill_rect(r, ts, sess_active ? C_PURPLE_BG : C_BG_CARD);
+    draw_text(r, F_BODY, "Sesiones", ts.x + 12, ts.y + 6,
+              sess_active ? C_WHITE : C_TEXT_MUTED, 0);
+
+    if (sess_active) {
+        static uint64_t last_refresh = 0;
+        uint64_t now_t = (uint64_t)now_ms();
+        if (now_t - last_refresh > 500) {
+            app.session_count = sessions_list(app.session_files,
+                                              app.session_labels,
+                                              MAX_SESSION_ITEMS);
+            last_refresh = now_t;
+        }
+
+        draw_sessions_tab(r, content_x, content_w);
+        draw_context_menu(r);
+        return;
+    }
+
     /* ===== CONTROLES SUPERIORES ===== */
-    SDL_Rect ctl = {content_x, 60, content_w, 104};
+    SDL_Rect ctl = {content_x, 92, content_w, 104};
     draw_card(r, ctl, C_BORDER, C_BG_CARD);
 
     draw_text(r, F_SUB, "Valor de x (máx 47 dígitos):",
-              L.input.x, 70, C_TEXT_MUTED, 0);
+              L.input.x, 102, C_TEXT_MUTED, 0);
     draw_input(r);
 
-    draw_text(r, F_SUB, "Límite de RAM:", L.ram.x, 70, C_TEXT_MUTED, 0);
+    draw_text(r, F_SUB, "Límite de RAM:", L.ram.x, 102, C_TEXT_MUTED, 0);
     draw_ram_dropdown(r);
 
     /* Checkboxes */
@@ -334,7 +419,7 @@ void draw_ui(SDL_Renderer* r, int win_w) {
     }
 
     /* ===== BARRA DE PROGRESO ===== */
-    int y = 176;
+    int y = 208;
     if (app.progress_visible) {
         SDL_Rect pg = {content_x, y, content_w, 110};
         draw_card(r, pg, C_BORDER, C_BG_CARD);
@@ -362,6 +447,7 @@ void draw_ui(SDL_Renderer* r, int win_w) {
         double estRemain = 0.0;
 
         if (prog > 1e-9 && elapsed > 0.0) {
+            /* Estimación global */
             double rate_global = prog / elapsed;
             double e_global = 0.0;
             if (rate_global > 0.0) {
@@ -373,18 +459,21 @@ void draw_ui(SDL_Renderer* r, int win_w) {
             double e_1s = 0.0;
             double e_1m = 0.0;
 
+            /* Último segundo */
             if (elapsed >= 1000.0) {
-                double ts, fs;
-                bool found = hist_find_le(elapsed - 1000.0, &ts, &fs);
+                double ts2, fs;
+                bool found = hist_find_le(elapsed - 1000.0, &ts2, &fs);
+
                 if (!found && g_hist_count > 0) {
                     int oldest_idx =
                         (g_hist_head - g_hist_count + HIST_MAX) % HIST_MAX;
-                    ts = g_hist[oldest_idx].t;
+                    ts2 = g_hist[oldest_idx].t;
                     fs = g_hist[oldest_idx].frac;
                     found = true;
                 }
+
                 if (found) {
-                    double dt = elapsed - ts;
+                    double dt = elapsed - ts2;
                     if (dt >= 500.0 && frac > fs) {
                         double rate_1s = (frac - fs) / dt;
                         if (rate_1s > 0.0) {
@@ -395,18 +484,21 @@ void draw_ui(SDL_Renderer* r, int win_w) {
                 }
             }
 
+            /* Último minuto */
             if (elapsed >= 55000.0) {
-                double ts, fs;
-                bool found = hist_find_le(elapsed - 60000.0, &ts, &fs);
+                double ts2, fs;
+                bool found = hist_find_le(elapsed - 60000.0, &ts2, &fs);
+
                 if (!found && g_hist_count > 0) {
                     int oldest_idx =
                         (g_hist_head - g_hist_count + HIST_MAX) % HIST_MAX;
-                    ts = g_hist[oldest_idx].t;
+                    ts2 = g_hist[oldest_idx].t;
                     fs = g_hist[oldest_idx].frac;
                     found = true;
                 }
+
                 if (found) {
-                    double dt = elapsed - ts;
+                    double dt = elapsed - ts2;
                     if (dt >= 30000.0 && frac > fs) {
                         double rate_1m = (frac - fs) / dt;
                         if (rate_1m > 0.0) {
@@ -417,11 +509,14 @@ void draw_ui(SDL_Renderer* r, int win_w) {
                 }
             }
 
+            /* Promedio de las estimaciones válidas */
             double sum = 0.0;
             int count = 0;
+
             if (e_global > 0.0) { sum += e_global; count++; }
             if (has_1s)         { sum += e_1s;     count++; }
             if (has_1m)         { sum += e_1m;     count++; }
+
             if (count > 0) {
                 estRemain = sum / (double)count;
             }
@@ -433,6 +528,7 @@ void draw_ui(SDL_Renderer* r, int win_w) {
         double maxR = estRemain * 1.2;
         if (minR < 0.0) minR = 0.0;
         if (maxR < 0.0) maxR = 0.0;
+
         if (minR > 9.0e18) minR = 9.0e18;
         if (maxR > 9.0e18) maxR = 9.0e18;
 
@@ -694,9 +790,6 @@ void draw_ui(SDL_Renderer* r, int win_w) {
         bool has_three = (rows[i].time_str[0] && rows[i].line2_str[0]);
 
         if (has_three) {
-            /* Tres líneas numéricas (Res, Inf, Sup): misma fuente
-               monoespaciada y alineación derecha para que coincidan
-               todos los separadores de miles. */
             draw_text(r, F_MONO, rows[i].val,
                       rc.x + rc.w - 16, rc.y + 6, C_WHITE, 2);
             draw_text(r, F_MONO, rows[i].time_str,

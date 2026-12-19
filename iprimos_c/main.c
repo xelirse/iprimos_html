@@ -1,6 +1,7 @@
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_ttf.h>
 #include <stdbool.h>
+#include <stdint.h>
 
 #include "app.h"
 #include "fonts.h"
@@ -9,6 +10,8 @@
 #include "events.h"
 #include "ui.h"
 #include "worker.h"
+#include "sessions.h"
+#include "blockstore.h"
 
 int main(int argc, char* argv[]) {
     (void)argc;
@@ -35,6 +38,9 @@ int main(int argc, char* argv[]) {
     load_fonts();
     load_config();
     compute_layout(1200);
+
+    sessions_init();
+    g_session_autosave = app.chk_autosave ? 1 : 0;
 
     bool quit = false;
 
@@ -73,6 +79,15 @@ int main(int argc, char* argv[]) {
         g_cancel = 1;
         SDL_WaitThread(g_thread, NULL);
         g_thread = NULL;
+    }
+
+    if (g_resume_small) {
+        bs_destroy(g_resume_small);
+        g_resume_small = NULL;
+    }
+    if (g_resume_large) {
+        bs_destroy(g_resume_large);
+        g_resume_large = NULL;
     }
 
     save_config();
